@@ -1,0 +1,113 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+
+	"github.com/spf13/cobra"
+
+	"github.com/daviPeter07/daviPKit/internal/catalog"
+	"github.com/daviPeter07/daviPKit/internal/install"
+	"github.com/daviPeter07/daviPKit/kit"
+)
+
+func newAdd(version string) *cobra.Command {
+	var opt install.Options
+	var dir string
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "add <tipo> <nome>... [opções]",
+		Short: "Adiciona itens do kit ao projeto atual",
+		Long: "Adiciona itens do kit ao projeto atual.\n\n" +
+			"O nome pode ser um grupo inteiro (general) ou um item só (management/money).\n" +
+			"As rules vão para .claude/rules e entram na lista do AGENTS.md.",
+		Example:               "  dp add rule general\n  dp add rule management/money --dry-run",
+		DisableFlagsInUseLine: true,
+		Args: func(_ *cobra.Command, args []string) error {
+			if len(args) < 2 {
+				return fmt.Errorf("informe o tipo e o nome, como em: dp add rule general")
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			typ, err := checkType(args[0])
+			if err != nil {
+				return err
+			}
+			cat, err := catalog.Load(kit.FS)
+			if err != nil {
+				return err
+			}
+			var items []catalog.Item
+			for _, name := range args[1:] {
+				found := cat.Find(typ, name)
+				if len(found) == 0 {
+					return fmt.Errorf("não encontrei %q, veja os nomes com: dp list", name)
+				}
+				for _, it := range found {
+					if !slices.ContainsFunc(items, func(o catalog.Item) bool { return o.Name == it.Name }) {
+						items = append(items, it)
+					}
+				}
+			}
+			root, err := projectRoot(dir)
+			if err != nil {
+				return err
+			}
+			res, err := install.Add(root, version, cat, items, opt)
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				return printJSON(cmd.OutOrStdout(), res)
+			}
+			printResult(cmd.OutOrStdout(), res)
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&opt.Force, "force", false, "sobrescreve arquivos diferentes dos do kit")
+	cmd.Flags().BoolVar(&opt.DryRun, "dry-run", false, "só mostra o que seria feito")
+	cmd.Flags().StringVar(&dir, "dir", "", "`pasta` do projeto (padrão: o projeto onde você está)")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "responde em JSON")
+	return cmd
+}
+
+func projectRoot(dir string) (string, error) {
+	if dir == "" {
+		wd, err := os.Getwd()
+		if err != nil {
+			return "", err
+		}
+		return install.FindRoot(wd), nil
+	}
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return "", fmt.Errorf("a pasta %s não existe", dir)
+	}
+	return dir, nil
+}
+
+func printResult(w io.Writer, res install.Result) {
+	labels := map[install.Action]string{
+		install.Created: "criado", install.Updated: "atualizado",
+		install.Unchanged: "já estava igual", install.Skipped: "mantido, diferente do kit",
+	}
+	fmt.Fprintf(w, "Projeto: %s\n\n", res.Root)
+	skipped := false
+	for _, f := range res.Files {
+		fmt.Fprintf(w, "  %s (%s)\n", f.Path, labels[f.Action])
+		skipped = skipped || f.Action == install.Skipped
+	}
+	if skipped {
+		fmt.Fprintln(w, "\nPara trocar os arquivos mantidos pela versão do kit, use --force.")
+	}
+	if res.DryRun {
+		fmt.Fprintln(w, "\nNada foi gravado, porque você usou --dry-run.")
+	}
+}

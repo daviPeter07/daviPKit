@@ -1,0 +1,84 @@
+// Package cli defines the dp commands.
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/spf13/cobra"
+)
+
+const usage = `Uso:
+  {{.UseLine}}{{if .HasAvailableSubCommands}} <comando>
+
+Comandos:{{range .Commands}}{{if .IsAvailableCommand}}
+  {{rpad .Name .NamePadding}} {{.Short}}{{end}}{{end}}{{end}}{{if .HasExample}}
+
+Exemplos:
+{{.Example}}{{end}}{{if .HasAvailableLocalFlags}}
+
+Opções:
+{{.LocalFlags.FlagUsages | trimTrailingWhitespaces}}{{end}}{{if .HasAvailableSubCommands}}
+
+Para saber mais sobre um comando: {{.CommandPath}} <comando> --help{{end}}
+`
+
+// New returns the dp command. Errors are returned, not printed.
+func New(version string) *cobra.Command {
+	// On Windows, shown when someone double-clicks the executable.
+	cobra.MousetrapHelpText = "O dp é usado pelo terminal.\n\nAbra o PowerShell na pasta do projeto e rode: dp list\n"
+
+	root := &cobra.Command{
+		Use:   "dp",
+		Short: "Leva rules do daviPKit para os seus projetos",
+		Long:  "dp leva as rules do daviPKit para os seus projetos, prontas para agentes de IA.",
+		Example: "  dp list\n" +
+			"  dp add rule general",
+		Version:               version,
+		SilenceErrors:         true,
+		SilenceUsage:          true,
+		DisableFlagsInUseLine: true,
+		CompletionOptions:     cobra.CompletionOptions{DisableDefaultCmd: true},
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return fmt.Errorf("o comando %q não existe, veja os comandos com: dp --help", args[0])
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+	root.SetUsageTemplate(usage)
+	root.SetVersionTemplate("dp {{.Version}}\n")
+	root.SetHelpCommand(&cobra.Command{Hidden: true})
+	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
+		return fmt.Errorf("opção inválida (%w), veja as opções com: %s --help", err, cmd.CommandPath())
+	})
+	root.AddCommand(newAdd(version), newList())
+
+	root.Flags().BoolP("version", "v", false, "mostra a versão")
+	for _, cmd := range append(root.Commands(), root) {
+		cmd.Flags().BoolP("help", "h", false, "mostra esta ajuda")
+	}
+	return root
+}
+
+func printJSON(w io.Writer, v any) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
+	return enc.Encode(v)
+}
+
+// types are the kinds of item that the kit has today.
+var types = []string{"rule"}
+
+func checkType(typ string) (string, error) {
+	for _, t := range types {
+		if typ == t || typ == t+"s" {
+			return t, nil
+		}
+	}
+	return "", fmt.Errorf("o tipo %q não existe, use: %s", typ, strings.Join(types, ", "))
+}
