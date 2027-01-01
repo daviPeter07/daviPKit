@@ -2,7 +2,7 @@
 
 Meu kit para começar e evoluir projetos. Com o executável `dp`, você leva rules, skills, componentes e bases de backend para qualquer projeto, prontos para usar com agentes de IA.
 
-> Em construção: o `dp new` já cria projetos com login em Next.js, NestJS e PostgreSQL.
+> Em construção: o `dp new` já cria projetos com login em Next.js, com NestJS ou Spring Boot e PostgreSQL.
 
 ## Instalar
 
@@ -48,7 +48,7 @@ Para pular as perguntas, como em scripts e agentes:
 dp new estoque-facil --type management --front next --back nest --agents claude,codex --yes
 ```
 
-Precisa do Git, do Node.js 22.18 ou mais novo e do Docker, que roda o banco.
+Precisa do Git, do Node.js 22.18 ou mais novo e do Docker, que roda o banco. Com `--back spring`, também do Java 21 ou mais novo.
 
 ## Usar em um projeto que já existe
 
@@ -76,8 +76,8 @@ Se um arquivo do projeto estiver diferente do kit, ele é mantido. Use `--force`
 | --- | --- | --- |
 | Rules | Gerais e de sistemas de gestão | Pronto |
 | Skills | `start-frontend`, `start-backend`, `start-database` e `new-module` | Pronto |
-| `dp new` | Next.js, NestJS e PostgreSQL, com login | Pronto |
-| `dp new` | Spring Boot, FastAPI, Vue e Angular | A fazer |
+| `dp new` | Next.js com NestJS ou Spring Boot e PostgreSQL, com login | Pronto |
+| `dp new` | FastAPI, Vue e Angular | A fazer |
 | Componentes | Next.js: menu lateral, tabela com filtros, formulário, confirmação de exclusão e estados de carregando, vazio e erro | Pronto |
 | Componentes | Vue e Angular | A fazer |
 

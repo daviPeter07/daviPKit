@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -45,6 +46,8 @@ func tools(t *testing.T, override map[string]func(dir string) (string, error)) R
 		switch command {
 		case "node --version":
 			return "v22.18.0\n", nil
+		case "java -version":
+			return "openjdk version \"21.0.13\" 2026-11-17\n", nil
 		case "git rev-parse --is-inside-work-tree":
 			return "", errors.New("not a repository")
 		}
@@ -133,6 +136,42 @@ func TestFullProject(t *testing.T) {
 	}
 }
 
+func TestSpringProject(t *testing.T) {
+	p, err := build(t, Options{Name: "estoque-facil", Type: "general", Front: "none", Back: "spring"}, tools(t, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]string{
+		"apps/api/pom.xml":      "<name>estoque-facil</name>",
+		"apps/api/compose.yaml": "name: estoque-facil",
+		"apps/api/mvnw.cmd":     "mvn",
+		"apps/api/src/main/java/com/estoquefacil/ApiApplication.java":          "package com.estoquefacil;",
+		"apps/api/src/main/java/com/estoquefacil/products/ProductService.java": "import com.estoquefacil.shared",
+		"apps/api/src/main/resources/db/migration/V1__create_products.sql":     "CREATE TABLE products",
+		"README.md": "com/estoquefacil/auth/Role.java",
+		"AGENTS.md": "`com.estoquefacil`",
+	} {
+		got := p.read(t, file)
+		if !strings.Contains(got, want) {
+			t.Errorf("%s lacks %q:\n%s", file, want, got)
+		}
+		if strings.Contains(got, "__PACKAGE__") || strings.Contains(got, "__NAME__") {
+			t.Errorf("%s still has a name to replace", file)
+		}
+	}
+	if info, err := os.Stat(filepath.Join(p.Root, "apps", "api", "mvnw")); err != nil || runtime.GOOS != "windows" && info.Mode()&0o100 == 0 {
+		t.Errorf("mvnw cannot be executed: %v", err)
+	}
+}
+
+func TestJavaPackage(t *testing.T) {
+	for name, want := range map[string]string{"estoque-facil": "estoquefacil", "loja2": "loja2", "new": "newapp", "in-t": "intapp"} {
+		if got := javaPackage(name); got != want {
+			t.Errorf("javaPackage(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
 func TestProjectWithoutCode(t *testing.T) {
 	p, err := build(t, Options{Name: "ideia", Type: "general", Front: "none", Back: "none"}, tools(t, nil))
 	if err != nil {
@@ -198,6 +237,7 @@ func TestCheckTools(t *testing.T) {
 	missing := func(string) (string, error) { return "", errors.New("not found") }
 	says := func(s string) func(string) (string, error) { return func(string) (string, error) { return s, nil } }
 	full := Options{Name: "x", Front: "next", Back: "nest"}
+	spring := Options{Name: "x", Front: "none", Back: "spring"}
 	for name, c := range map[string]struct {
 		opt      Options
 		override map[string]func(string) (string, error)
@@ -211,6 +251,10 @@ func TestCheckTools(t *testing.T) {
 		"no node":          {opt: full, override: map[string]func(string) (string, error){"node": missing}, err: "Node.js"},
 		"no git":           {opt: full, override: map[string]func(string) (string, error){"git": missing}, err: "Git"},
 		"no docker":        {opt: full, override: map[string]func(string) (string, error){"docker": missing}, warning: true},
+		"no java":          {opt: spring, override: map[string]func(string) (string, error){"java": missing}, warning: true},
+		"old java":         {opt: spring, override: map[string]func(string) (string, error){"java": says(`openjdk version "17.0.1" 2021-10-19`)}, warning: true},
+		"java, no node":    {opt: spring, override: map[string]func(string) (string, error){"node": missing}},
+		"java 8":           {opt: spring, override: map[string]func(string) (string, error){"java": says(`java version "1.8.0_451"`)}, warning: true},
 		"no code, no node": {opt: Options{Name: "x", Front: "none", Back: "none"}, override: map[string]func(string) (string, error){"node": missing}},
 	} {
 		t.Run(name, func(t *testing.T) {

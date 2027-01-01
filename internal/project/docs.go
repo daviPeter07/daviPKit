@@ -1,12 +1,22 @@
 package project
 
-import "strings"
+import (
+	"runtime"
+	"strings"
+)
 
 // Next returns the commands that start the project, by terminal.
 func (p *Project) Next() [][]string {
 	var terminals [][]string
 	if p.Back == "nest" {
 		terminals = append(terminals, []string{"cd " + p.Name + "/apps/api", "docker compose up -d --wait", "npm run db:deploy", "npm run user:create", "npm run start:dev"})
+	}
+	if p.Back == "spring" {
+		mvnw := "./mvnw"
+		if runtime.GOOS == "windows" {
+			mvnw = `.\mvnw.cmd`
+		}
+		terminals = append(terminals, []string{"cd " + p.Name + "/apps/api", mvnw + " -q spring-boot:run -P create-user", mvnw + " spring-boot:run"})
 	}
 	if p.Front == "next" {
 		terminals = append(terminals, []string{"cd " + p.Name + "/apps/web", "npm run dev"})
@@ -28,9 +38,18 @@ func (p *Project) readme() string {
 	if p.Back == "nest" {
 		b.WriteString("| `apps/api` | API em NestJS, com Prisma e PostgreSQL | http://localhost:3001 |\n")
 	}
+	if p.Back == "spring" {
+		b.WriteString("| `apps/api` | API em Spring Boot, com JPA e PostgreSQL | http://localhost:3001 |\n")
+	}
 	b.WriteString("\n## Rodar\n\n")
 	if p.Back == "nest" {
 		b.WriteString("Precisa do Node.js 22.18 ou mais novo e do Docker. Na primeira vez depois de clonar, rode `npm install` em cada pasta e copie `apps/api/.env.example` para `apps/api/.env`.\n\nAPI:\n\n```sh\ncd apps/api\ndocker compose up -d --wait   # banco\nnpm run db:deploy             # cria as tabelas\nnpm run user:create           # só na primeira vez: cria o administrador\nnpm run start:dev\n```\n\n")
+	} else if p.Back == "spring" {
+		b.WriteString("Precisa do Java 21 ou mais novo e do Docker. ")
+		if p.Front == "next" {
+			b.WriteString("O front precisa do Node.js 22.18 ou mais novo e, na primeira vez depois de clonar, de um `npm install` em `apps/web`. ")
+		}
+		b.WriteString("O banco sobe sozinho, e as tabelas são criadas quando a API inicia.\n\nAPI:\n\n```sh\ncd apps/api\n./mvnw -q spring-boot:run -P create-user   # só na primeira vez: cria o administrador\n./mvnw spring-boot:run\n```\n\nNo Windows, use `.\\mvnw.cmd` no lugar de `./mvnw`.\n\n")
 	} else {
 		b.WriteString("Precisa do Node.js 22.18 ou mais novo. Na primeira vez depois de clonar, rode `npm install` em `apps/web`. A API é esperada em `API_URL`.\n\n")
 	}
@@ -41,14 +60,31 @@ func (p *Project) readme() string {
 	if p.Back == "nest" {
 		b.WriteString("cd apps/api && npm run test:e2e   # usa um banco descartável no Docker\n")
 	}
+	if p.Back == "spring" {
+		b.WriteString("cd apps/api && ./mvnw verify   # usa um banco descartável no Docker\n")
+	}
 	if p.Front == "next" {
 		b.WriteString("cd apps/web && npm test\n")
 	}
 	b.WriteString("```\n")
 	if p.Back == "nest" {
-		b.WriteString("\n## Mudar o banco\n\nEdite `apps/api/prisma/schema.prisma` e rode:\n\n```sh\nnpm run db:migrate -- --name o_que_mudou\n```\n\n## Usuários\n\n`npm run user:create`, em `apps/api`, pergunta nome, e-mail, papel e senha. Os papéis são:\n\n| Papel | O que pode |\n| --- | --- |\n| `admin` | Tudo |\n| `operator` | Ver e alterar produtos |\n| `viewer` | Só ver |\n\nO que cada papel pode fica em `apps/api/src/modules/auth/permissions.ts`. Depois de 5 senhas erradas, o e-mail espera 15 minutos.\n\n## Colocar no ar\n\n- Use HTTPS e rode a API com `NODE_ENV=production`: assim o cookie da sessão só trafega por HTTPS.\n- Só o front precisa ficar aberto para a internet. Ele repassa `/api` para a API, no endereço de `API_URL`.\n")
+		b.WriteString("\n## Mudar o banco\n\nEdite `apps/api/prisma/schema.prisma` e rode:\n\n```sh\nnpm run db:migrate -- --name o_que_mudou\n```\n")
+		b.WriteString(usersGuide("npm run user:create", "apps/api/src/modules/auth/permissions.ts"))
+		b.WriteString("- Use HTTPS e rode a API com `NODE_ENV=production`: assim o cookie da sessão só trafega por HTTPS.\n" + onlyTheFront)
+	}
+	if p.Back == "spring" {
+		b.WriteString("\n## Mudar o banco\n\nCrie em `apps/api/src/main/resources/db/migration` um arquivo com o próximo número, como `V3__o_que_mudou.sql`, e ajuste a entidade. A API aplica o arquivo quando inicia. Nunca mude um que já foi aplicado.\n")
+		b.WriteString(usersGuide("./mvnw -q spring-boot:run -P create-user", "apps/api/src/main/java/com/"+javaPackage(p.Name)+"/auth/Role.java"))
+		b.WriteString("- `./mvnw package` gera `target/api-0.0.1-SNAPSHOT.jar`, que roda com `java -jar`. Ele precisa de `DATABASE_URL` (como `jdbc:postgresql://servidor:5432/banco`), `DATABASE_USER` e `DATABASE_PASSWORD`.\n- Para criar o primeiro usuário no servidor: `java -jar api.jar --spring.profiles.active=create-user`.\n- Use HTTPS: fora do desenvolvimento, o cookie da sessão só trafega por ele.\n" + onlyTheFront)
 	}
 	return b.String()
+}
+
+const onlyTheFront = "- Só o front precisa ficar aberto para a internet. Ele repassa `/api` para a API, no endereço de `API_URL`.\n"
+
+// usersGuide ends at the start of the section about production.
+func usersGuide(command, permissions string) string {
+	return "\n## Usuários\n\n`" + command + "`, em `apps/api`, pergunta nome, e-mail, papel e senha. Os papéis são:\n\n| Papel | O que pode |\n| --- | --- |\n| `admin` | Tudo |\n| `operator` | Ver e alterar produtos |\n| `viewer` | Só ver |\n\nO que cada papel pode fica em `" + permissions + "`. Depois de 5 senhas erradas, o e-mail espera 15 minutos.\n\n## Colocar no ar\n\n"
 }
 
 // agentsGuide is the part of AGENTS.md about the project. The list of rules is
@@ -81,6 +117,19 @@ func (p *Project) agentsGuide() string {
 - Every route declares who may use it: ` + "`@Allow('products:read')`" + `, ` + "`@SignedIn()`" + ` or ` + "`@Public()`" + `. One that declares nothing answers 403. Permissions and roles are in ` + "`src/modules/auth/permissions.ts`" + `.
 - The user of the request comes from ` + "`@CurrentUser()`" + `, never from the body or the URL.
 - Check: ` + "`npm run lint && npm run build && npm run test:e2e`" + ` (the tests need Docker)
+
+`)
+	}
+	if p.Back == "spring" {
+		b.WriteString(`## apps/api: Spring Boot, JPA and PostgreSQL
+
+- One package per domain in ` + "`com." + javaPackage(p.Name) + "`" + `. What two or more domains use goes to ` + "`shared`" + `. Classes are package-private unless another domain needs them.
+- Everything is under ` + "`/api`" + `, except ` + "`/health`" + `. Errors are ` + "`application/problem+json`" + `, and invalid data is 422 with ` + "`errors: [{ field, message }]`" + `. Lists answer ` + "`{ items, page, pageSize, total }`" + `. Money is text, such as ` + "`\"10.50\"`" + `.
+- To answer an error, throw ` + "`ResponseStatusException`" + ` with the message that the user reads.
+- Every route declares who may use it: ` + "`@PreAuthorize(\"hasAuthority('products:read')\")`" + ` or ` + "`isAuthenticated()`" + `. The API does not start if one forgets. Permissions and roles are in ` + "`auth/Role.java`" + `, and public addresses in ` + "`auth/SecurityConfiguration.java`" + `.
+- The user of the request comes from ` + "`@AuthenticationPrincipal CurrentUser user`" + `, never from the body or the URL.
+- Flyway owns the tables: a change is a new file in ` + "`src/main/resources/db/migration`" + `. Never edit one that was applied.
+- Check: ` + "`./mvnw verify`" + ` (the tests need Docker)
 
 `)
 	}

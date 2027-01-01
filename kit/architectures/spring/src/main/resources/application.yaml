@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: __NAME__
+  # In development, Spring Boot starts compose.yaml and connects by itself. The
+  # jar needs these three, and DATABASE_URL starts with jdbc:postgresql://
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USER}
+    password: ${DATABASE_PASSWORD}
+  docker:
+    compose:
+      lifecycle-management: start-only
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # Flyway changes the database
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  # Validation messages reach the screen, so they are in Portuguese.
+  web:
+    locale: pt_BR
+    locale-resolver: fixed
+
+server:
+  port: ${PORT:3001}
+
+management:
+  endpoints:
+    web:
+      base-path: /
+      discovery:
+        enabled: false
+      exposure:
+        include: health
+
+logging:
+  level:
+    # Repeats errors that the API already answers or logs, such as a duplicate.
+    org.hibernate.orm.jdbc.error: error
+
+session:
+  secure-cookie: ${SECURE_COOKIE:true}

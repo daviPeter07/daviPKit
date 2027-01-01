@@ -1,0 +1,9 @@
+# Only asks for the user and saves it: no web server and no log.
+spring:
+  main:
+    web-application-type: none
+    banner-mode: "off"
+
+logging:
+  level:
+    root: warn

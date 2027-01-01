@@ -20,7 +20,7 @@ import (
 var (
 	Types  = []string{"management", "general"}
 	Fronts = []string{"next", "none"}
-	Backs  = []string{"nest", "none"}
+	Backs  = []string{"nest", "spring", "none"}
 )
 
 type Options struct {
@@ -80,6 +80,9 @@ func (p *Project) Steps() []Step {
 	}
 	if p.Back == "nest" {
 		steps = append(steps, Step{"Criar a API em NestJS com PostgreSQL", p.createNest})
+	}
+	if p.Back == "spring" {
+		steps = append(steps, Step{"Criar a API em Spring Boot com PostgreSQL", p.createSpring})
 	}
 	return append(steps, Step{"Adicionar rules, skills e componentes", p.addKit})
 }
@@ -162,8 +165,8 @@ func (p *Project) copyArchitecture(name, dir string) error {
 		if err != nil {
 			return err
 		}
-		text := strings.ReplaceAll(string(content), "\r\n", "\n")
-		return writeFile(filepath.Join(dir, filepath.FromSlash(file)), strings.ReplaceAll(text, "__NAME__", p.Name))
+		names := strings.NewReplacer("\r\n", "\n", "__NAME__", p.Name, "__PACKAGE__", javaPackage(p.Name))
+		return writeFile(filepath.Join(dir, filepath.FromSlash(names.Replace(file))), names.Replace(string(content)))
 	})
 }
 
