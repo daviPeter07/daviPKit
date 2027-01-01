@@ -6,7 +6,7 @@ import "strings"
 func (p *Project) Next() [][]string {
 	var terminals [][]string
 	if p.Back == "nest" {
-		terminals = append(terminals, []string{"cd " + p.Name + "/apps/api", "docker compose up -d --wait", "npm run db:deploy", "npm run start:dev"})
+		terminals = append(terminals, []string{"cd " + p.Name + "/apps/api", "docker compose up -d --wait", "npm run db:deploy", "npm run user:create", "npm run start:dev"})
 	}
 	if p.Front == "next" {
 		terminals = append(terminals, []string{"cd " + p.Name + "/apps/web", "npm run dev"})
@@ -30,7 +30,7 @@ func (p *Project) readme() string {
 	}
 	b.WriteString("\n## Rodar\n\n")
 	if p.Back == "nest" {
-		b.WriteString("Precisa do Node.js 22.18 ou mais novo e do Docker. Na primeira vez depois de clonar, rode `npm install` em cada pasta e copie `apps/api/.env.example` para `apps/api/.env`.\n\nAPI:\n\n```sh\ncd apps/api\ndocker compose up -d --wait   # banco\nnpm run db:deploy             # cria as tabelas\nnpm run start:dev\n```\n\n")
+		b.WriteString("Precisa do Node.js 22.18 ou mais novo e do Docker. Na primeira vez depois de clonar, rode `npm install` em cada pasta e copie `apps/api/.env.example` para `apps/api/.env`.\n\nAPI:\n\n```sh\ncd apps/api\ndocker compose up -d --wait   # banco\nnpm run db:deploy             # cria as tabelas\nnpm run user:create           # só na primeira vez: cria o administrador\nnpm run start:dev\n```\n\n")
 	} else {
 		b.WriteString("Precisa do Node.js 22.18 ou mais novo. Na primeira vez depois de clonar, rode `npm install` em `apps/web`. A API é esperada em `API_URL`.\n\n")
 	}
@@ -46,7 +46,7 @@ func (p *Project) readme() string {
 	}
 	b.WriteString("```\n")
 	if p.Back == "nest" {
-		b.WriteString("\n## Mudar o banco\n\nEdite `apps/api/prisma/schema.prisma` e rode:\n\n```sh\nnpm run db:migrate -- --name o_que_mudou\n```\n\n## Atenção\n\nAinda não há login: todas as rotas da API são públicas.\n")
+		b.WriteString("\n## Mudar o banco\n\nEdite `apps/api/prisma/schema.prisma` e rode:\n\n```sh\nnpm run db:migrate -- --name o_que_mudou\n```\n\n## Usuários\n\n`npm run user:create`, em `apps/api`, pergunta nome, e-mail, papel e senha. Os papéis são:\n\n| Papel | O que pode |\n| --- | --- |\n| `admin` | Tudo |\n| `operator` | Ver e alterar produtos |\n| `viewer` | Só ver |\n\nO que cada papel pode fica em `apps/api/src/modules/auth/permissions.ts`. Depois de 5 senhas erradas, o e-mail espera 15 minutos.\n\n## Colocar no ar\n\n- Use HTTPS e rode a API com `NODE_ENV=production`: assim o cookie da sessão só trafega por HTTPS.\n- Só o front precisa ficar aberto para a internet. Ele repassa `/api` para a API, no endereço de `API_URL`.\n")
 	}
 	return b.String()
 }
@@ -66,6 +66,7 @@ func (p *Project) agentsGuide() string {
 
 - Routes in ` + "`src/app`" + ` only compose what comes from ` + "`src/modules/<domain>`" + `. What two or more domains use goes to ` + "`src/shared`" + `. ` + "`src/components/ui`" + ` comes from shadcn.
 - Server Components read with ` + "`apiGet`" + `. The browser sends with ` + "`send`" + `, to ` + "`/api/...`" + ` on its own origin.
+- Pages that need a login go in ` + "`src/app/(app)`" + `. Hide what the user cannot do with ` + "`can('permission')`" + `. The API refuses it anyway.
 - Check: ` + "`npm run lint && npm test && npm run build`" + `
 
 `)
@@ -76,7 +77,8 @@ func (p *Project) agentsGuide() string {
 - One folder per domain in ` + "`src/modules`" + `. What two or more domains use goes to ` + "`src/shared`" + `.
 - Everything is under ` + "`/api`" + `, except ` + "`/health`" + `. Errors are ` + "`application/problem+json`" + `, and invalid data is 422 with ` + "`errors: [{ field, message }]`" + `. Lists answer ` + "`{ items, page, pageSize, total }`" + `. Money is text, such as ` + "`\"10.50\"`" + `.
 - Prisma 7. Ignore the notices about version 8.
-- There is no login yet: every route is public.
+- Every route declares who may use it: ` + "`@Allow('products:read')`" + `, ` + "`@SignedIn()`" + ` or ` + "`@Public()`" + `. One that declares nothing answers 403. Permissions and roles are in ` + "`src/modules/auth/permissions.ts`" + `.
+- The user of the request comes from ` + "`@CurrentUser()`" + `, never from the body or the URL.
 - Check: ` + "`npm run lint && npm run build && npm run test:e2e`" + ` (the tests need Docker)
 
 `)
