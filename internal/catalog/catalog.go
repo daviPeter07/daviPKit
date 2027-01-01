@@ -24,6 +24,7 @@ type Item struct {
 	Shadcn []string `json:"shadcn,omitempty"` // components of the base that it uses
 	NPM    []string `json:"npm,omitempty"`    // packages that it uses
 	Needs  []string `json:"needs,omitempty"`  // other components of the kit, by short name
+	Note   string   `json:"note,omitempty"`   // what the person still has to do by hand
 }
 
 // File is one file of an item. Its name is relative to where the item goes:
@@ -142,6 +143,7 @@ func loadComponents(fsys fs.FS) ([]Item, error) {
 		}
 		var meta struct {
 			Description        string
+			Note               string
 			Shadcn, NPM, Needs []string
 		}
 		if err := yaml.Unmarshal(content, &meta); err != nil {
@@ -151,7 +153,7 @@ func loadComponents(fsys fs.FS) ([]Item, error) {
 			return nil, fmt.Errorf("%s: falta description", p)
 		}
 		item := Item{Type: "component", Name: name, Group: group, Description: meta.Description,
-			Shadcn: meta.Shadcn, NPM: meta.NPM, Needs: meta.Needs}
+			Shadcn: meta.Shadcn, NPM: meta.NPM, Needs: meta.Needs, Note: meta.Note}
 		files, err := fs.ReadDir(fsys, dir)
 		if err != nil {
 			return nil, err

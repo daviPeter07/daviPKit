@@ -82,15 +82,21 @@ func newAdd(version string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			next := []string{}
+			next, notes := []string{}, []string{}
 			if typ == "component" {
 				next = missing(root, front, items)
+				for _, it := range items {
+					if it.Note != "" {
+						notes = append(notes, it.Note)
+					}
+				}
 			}
 			if asJSON {
 				return printJSON(cmd.OutOrStdout(), struct {
 					install.Result
-					Next []string `json:"next"` // commands still to run
-				}{res, next})
+					Next  []string `json:"next"`  // commands still to run
+					Notes []string `json:"notes"` // what has to be done by hand
+				}{res, next, notes})
 			}
 			printResult(cmd.OutOrStdout(), res)
 			if len(next) > 0 {
@@ -98,6 +104,9 @@ func newAdd(version string) *cobra.Command {
 				for _, c := range next {
 					fmt.Fprintln(cmd.OutOrStdout(), "  "+c)
 				}
+			}
+			for _, n := range notes {
+				fmt.Fprintln(cmd.OutOrStdout(), "\nAtenção: "+n)
 			}
 			return nil
 		},
