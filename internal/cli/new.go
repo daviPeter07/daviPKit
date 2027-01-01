@@ -142,14 +142,7 @@ func ask(opt *project.Options) error {
 	choose("Backend", &opt.Back, project.Backs)
 	if len(opt.Agents) == 0 {
 		opt.Agents = []string{"claude"}
-		fields = append(fields, huh.NewMultiSelect[string]().Title("Agentes que você usa").Description("Espaço marca ou desmarca, Enter confirma").
-			Options(choices(install.AgentNames)...).Value(&opt.Agents).
-			Validate(func(v []string) error {
-				if len(v) == 0 {
-					return errors.New("marque pelo menos um")
-				}
-				return nil
-			}))
+		fields = append(fields, agentsField(&opt.Agents))
 	}
 	var groups []*huh.Group
 	for _, f := range fields {
@@ -157,6 +150,19 @@ func ask(opt *project.Options) error {
 	}
 	// The built-in help is in English. The descriptions say what is needed.
 	return huh.NewForm(groups...).WithShowHelp(false).Run()
+}
+
+func agentsField(value *[]string) huh.Field {
+	return huh.NewMultiSelect[string]().Title("Agentes que você usa").Description("Espaço marca ou desmarca, Enter confirma").
+		Options(choices(install.AgentNames)...).Value(value).
+		// The title, the description and the options. Without it, huh hides the options.
+		Height(2 + len(install.AgentNames)).
+		Validate(func(v []string) error {
+			if len(v) == 0 {
+				return errors.New("marque pelo menos um")
+			}
+			return nil
+		})
 }
 
 func choices(values []string) []huh.Option[string] {
