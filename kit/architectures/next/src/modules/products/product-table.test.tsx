@@ -17,7 +17,8 @@ const show = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } })}>
       <NuqsTestingAdapter hasMemory rateLimitFactor={0}>
-        <ProductTable canWrite />
+        <ProductTable canWrite /> {/* dp:auth */}
+        {/* dp:no-auth| <ProductTable /> */}
       </NuqsTestingAdapter>
     </QueryClientProvider>,
   );

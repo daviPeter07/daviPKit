@@ -2,9 +2,12 @@ package project
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -125,7 +128,7 @@ func (p *Project) has(name string) bool {
 }
 
 func TestFullProject(t *testing.T) {
-	p, err := build(t, Options{Name: "estoque-facil", Type: "management", Front: "next", Back: "nest", Agents: []string{"claude"}}, tools(t, nil))
+	p, err := build(t, Options{Name: "estoque-facil", Type: "management", Front: "next", Back: "nest", Auth: true, Agents: []string{"claude"}}, tools(t, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +168,7 @@ func TestFullProject(t *testing.T) {
 }
 
 func TestVueProject(t *testing.T) {
-	p, err := build(t, Options{Name: "estoque-facil", Type: "management", Front: "vue", Back: "fastapi"}, tools(t, nil))
+	p, err := build(t, Options{Name: "estoque-facil", Type: "management", Front: "vue", Back: "fastapi", Auth: true}, tools(t, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +196,7 @@ func TestVueProject(t *testing.T) {
 }
 
 func TestAngularProject(t *testing.T) {
-	p, err := build(t, Options{Name: "estoque-facil", Type: "management", Front: "angular", Back: "spring"}, tools(t, nil))
+	p, err := build(t, Options{Name: "estoque-facil", Type: "management", Front: "angular", Back: "spring", Auth: true}, tools(t, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +224,7 @@ func TestAngularProject(t *testing.T) {
 }
 
 func TestSpringProject(t *testing.T) {
-	p, err := build(t, Options{Name: "estoque-facil", Type: "general", Front: "none", Back: "spring"}, tools(t, nil))
+	p, err := build(t, Options{Name: "estoque-facil", Type: "general", Front: "none", Back: "spring", Auth: true}, tools(t, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +254,7 @@ func TestSpringProject(t *testing.T) {
 func TestFastAPIProject(t *testing.T) {
 	var synced string
 	run := tools(t, map[string]func(string) (string, error){"uv sync": func(dir string) (string, error) { synced = dir; return "", nil }})
-	p, err := build(t, Options{Name: "estoque-facil", Type: "general", Front: "none", Back: "fastapi"}, run)
+	p, err := build(t, Options{Name: "estoque-facil", Type: "general", Front: "none", Back: "fastapi", Auth: true}, run)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,6 +272,54 @@ func TestFastAPIProject(t *testing.T) {
 	} {
 		if got := p.read(t, file); !strings.Contains(got, want) {
 			t.Errorf("%s lacks %q:\n%s", file, want, got)
+		}
+	}
+}
+
+// Each front and each back, in both ways: nothing of the other may be left.
+func TestLoginIsAChoice(t *testing.T) {
+	login := regexp.MustCompile(`(?i)sign.?in|/login|auth/|@allow|canWrite|useCan|PreAuthorize|argon2|cookie-?parser|session_|\bcan\(|usersGuide|create-user|user:create|permission`)
+	for _, front := range Fronts {
+		for _, back := range Backs {
+			for _, auth := range []bool{true, false} {
+				p, err := build(t, Options{Name: "x", Type: "general", Front: front, Back: back, Auth: auth}, tools(t, nil))
+				if err != nil {
+					t.Fatal(front, back, auth, err)
+				}
+				err = filepath.WalkDir(p.Root, func(file string, d fs.DirEntry, err error) error {
+					if err != nil || d.IsDir() || strings.Contains(file, ".claude") || strings.Contains(file, "mvnw") {
+						return err // the rules talk about login in general, and mvnw has a license
+					}
+					text := p.read(t, strings.TrimPrefix(file, p.Root))
+					if strings.Contains(text, "dp:auth") || strings.Contains(text, "dp:no-auth") {
+						t.Errorf("%s/%s auth=%v: a mark was left in %s", front, back, auth, file)
+					}
+					if found := login.FindString(text); !auth && found != "" {
+						t.Errorf("%s/%s: %q in %s", front, back, found, file)
+					}
+					return nil
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, line := range slices.Concat(p.Next()...) {
+					if !auth && login.MatchString(line) {
+						t.Errorf("%s/%s asks to run %q", front, back, line)
+					}
+				}
+				if none := front == "none" && back == "none"; !none && strings.Contains(p.read(t, "AGENTS.md"), "There is no login") == auth {
+					t.Errorf("%s/%s auth=%v: wrong AGENTS.md", front, back, auth)
+				}
+			}
+		}
+	}
+}
+
+func TestChooseAuth(t *testing.T) {
+	text := "a // dp:auth\n  <!-- dp:auth { -->\n  b\n  <!-- dp:auth } -->\n  {/* dp:no-auth| <c /> */}\n# dp:no-auth|   d\n// dp:no-auth| /** f */\ne"
+	for auth, want := range map[bool]string{true: "a\n  b\ne", false: "  <c />\n  d\n/** f */\ne"} {
+		if got := chooseAuth(text, auth); got != want {
+			t.Errorf("auth=%v: %q, want %q", auth, got, want)
 		}
 	}
 }

@@ -1,10 +1,11 @@
 // What every backend of the kit must do, whatever the framework. Runs against
-// an API that is already up, whose database may be changed and that has these
-// two users, both with the password in API_PASSWORD:
+// an API that is already up and whose database may be changed.
 //
-//   admin@example.com (admin) and viewer@example.com (viewer)
+//   node --test test/contract/contract.test.mjs
 //
-//   API_PASSWORD=... node --test test/contract/contract.test.mjs
+// For a project with login, create admin@example.com (admin) and
+// viewer@example.com (viewer) and put the password of both in API_PASSWORD.
+// Without it, the tests about login are skipped.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { before, test } from 'node:test';
@@ -13,6 +14,7 @@ const base = process.env.API_URL ?? 'http://localhost:3001';
 const run = randomUUID().slice(0, 8); // keeps the data of each run apart
 
 const password = process.env.API_PASSWORD;
+const withLogin = { skip: !password };
 let admin;
 
 // Sends the session of the administrator, unless the test says otherwise.
@@ -35,7 +37,7 @@ const login = (email, secret = password) => call('POST', '/api/auth/login', { em
 const cookieOf = (response) => response.headers.getSetCookie()[0].split(';')[0];
 
 before(async () => {
-  admin = cookieOf(await login('admin@example.com'));
+  if (password) admin = cookieOf(await login('admin@example.com'));
 });
 
 const create = (name, price = '10.50') => call('POST', '/api/products', { name: `${name} ${run}`, price });
@@ -59,7 +61,7 @@ test('health is public and outside /api', async () => {
   assert.equal((await call('GET', '/health', undefined, null)).status, 200);
 });
 
-test('login answers the profile and a cookie that scripts and other sites cannot use', async () => {
+test('login answers the profile and a cookie that scripts and other sites cannot use', withLogin, async () => {
   const response = await login('  Admin@Example.com ');
   assert.equal(response.status, 200);
   const { id, name, ...profile } = response.body;
@@ -79,7 +81,7 @@ test('login answers the profile and a cookie that scripts and other sites cannot
   assert.deepEqual(me.body, response.body);
 });
 
-test('a wrong password and an unknown e-mail get the same answer', async () => {
+test('a wrong password and an unknown e-mail get the same answer', withLogin, async () => {
   const wrong = await login('viewer@example.com', 'wrong password');
   const unknown = await login(`nobody-${run}@example.com`);
   assertProblem(wrong, 401);
@@ -88,12 +90,12 @@ test('a wrong password and an unknown e-mail get the same answer', async () => {
   assert.equal(wrong.headers.getSetCookie().length, 0);
 });
 
-test('login says which fields are invalid', async () => {
+test('login says which fields are invalid', withLogin, async () => {
   assertInvalid(await call('POST', '/api/auth/login', {}, null), 'email', 'password');
   assertInvalid(await login('not-an-email'), 'email');
 });
 
-test('blocks an e-mail after five attempts, even at the same time', async () => {
+test('blocks an e-mail after five attempts, even at the same time', withLogin, async () => {
   const email = `attack-${run}@example.com`;
   const all = await Promise.all(Array.from({ length: 12 }, () => login(email, 'guess')));
   assert.equal(all.filter((r) => r.status === 401).length, 5);
@@ -103,14 +105,14 @@ test('blocks an e-mail after five attempts, even at the same time', async () => 
   assert.equal((await login('admin@example.com')).status, 200);
 });
 
-test('logout ends the session on the server', async () => {
+test('logout ends the session on the server', withLogin, async () => {
   const cookie = cookieOf(await login('admin@example.com'));
   assert.equal((await call('POST', '/api/auth/logout', undefined, cookie)).status, 204);
   assertProblem(await call('GET', '/api/auth/me', undefined, cookie), 401);
   assert.equal((await call('POST', '/api/auth/logout', undefined, null)).status, 204);
 });
 
-test('without a valid session every route answers 401', async () => {
+test('without a valid session every route answers 401', withLogin, async () => {
   const id = randomUUID();
   for (const cookie of [null, 'session=invented', 'session=']) {
     assertProblem(await call('GET', '/api/auth/me', undefined, cookie), 401);
@@ -122,7 +124,7 @@ test('without a valid session every route answers 401', async () => {
   }
 });
 
-test('a viewer reads and does not change', async () => {
+test('a viewer reads and does not change', withLogin, async () => {
   const viewer = cookieOf(await login('viewer@example.com'));
   const { body: product } = await create('Protected');
   assert.equal((await call('GET', '/api/products', undefined, viewer)).status, 200);

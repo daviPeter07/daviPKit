@@ -1,4 +1,5 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http'; // dp:auth
+// dp:no-auth| import { provideHttpClient } from '@angular/common/http';
 import {
   type ApplicationConfig,
   inject,
@@ -17,7 +18,7 @@ import {
 } from '@angular/router';
 import { provideTanStackQuery } from '@tanstack/angular-query';
 import { routes } from './app.routes';
-import { expiredSession } from './modules/auth/expired-session';
+import { expiredSession } from './modules/auth/expired-session'; // dp:auth
 import { createQueryClient } from './shared/query-client';
 
 /** "Produtos | __NAME__" */
@@ -41,7 +42,8 @@ function loadNewVersion({ error, url }: NavigationError) {
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideHttpClient(withInterceptors([expiredSession])),
+    provideHttpClient(withInterceptors([expiredSession])), // dp:auth
+    // dp:no-auth| provideHttpClient(),
     provideTanStackQuery(createQueryClient),
     provideRouter(
       routes,

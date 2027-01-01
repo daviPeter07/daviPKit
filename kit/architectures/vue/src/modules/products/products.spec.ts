@@ -11,16 +11,17 @@ beforeEach(() => {
   vi.stubGlobal('scrollTo', () => {})
 })
 
-const user = { permissions: ['products:read', 'products:write'] }
+const user = { permissions: ['products:read', 'products:write'] } // dp:auth
 const product = { id: '1', name: 'Café', price: '1234.50', active: false }
 const list = (name: string, total = 21) =>
   Response.json({ items: [{ ...product, name }], page: 1, pageSize: 20, total })
 
-async function open(path: string, permissions = user.permissions) {
+async function open(path: string, permissions = user.permissions) { // dp:auth
+// dp:no-auth| async function open(path: string) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
   })
-  queryClient.setQueryData(['user'], { permissions })
+  queryClient.setQueryData(['user'], { permissions }) // dp:auth
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -55,6 +56,7 @@ it('lets the person try again when the list fails', async () => {
   expect(await screen.findByText('Café')).toBeVisible()
 })
 
+// dp:auth {
 it('does not offer what a viewer cannot do', async () => {
   api.mockResolvedValueOnce(list('Café'))
   await open('/products', ['products:read'])
@@ -62,6 +64,7 @@ it('does not offer what a viewer cannot do', async () => {
   expect(screen.queryByRole('link')).toBeNull()
 })
 
+// dp:auth }
 it('creates, with the price as the API expects, and the list asks again', async () => {
   api
     .mockResolvedValueOnce(list('Café'))

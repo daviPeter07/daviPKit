@@ -1,6 +1,7 @@
 import os
-from collections.abc import Callable, Iterator
-from uuid import uuid4
+from collections.abc import Callable, Iterator # dp:auth
+from uuid import uuid4 # dp:auth
+# dp:no-auth| from collections.abc import Iterator
 
 import pytest
 from testcontainers.community.postgres import PostgresContainer
@@ -15,16 +16,18 @@ os.environ["DEVELOPMENT"] = "false"
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session # dp:auth
 
-from app.auth.models import User
-from app.auth.passwords import hash_password
-from app.auth.permissions import Role
+from app.auth.models import User # dp:auth
+from app.auth.passwords import hash_password # dp:auth
+from app.auth.permissions import Role # dp:auth
 from app.main import app
 from app.shared.database import Base, engine
 
+# dp:auth {
 PASSWORD = "correct horse battery"
 
+# dp:auth }
 command.upgrade(Config("alembic.ini"), "head")
 
 
@@ -41,6 +44,7 @@ def clean_database() -> Iterator[None]:
             connection.execute(table.delete())
 
 
+# dp:auth {
 def client() -> TestClient:
     # https, or the client does not send back a cookie that is only for HTTPS.
     return TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
@@ -72,3 +76,7 @@ def sign_in() -> Callable[[Role], TestClient]:
         return http
 
     return start
+# dp:auth }
+# dp:no-auth| @pytest.fixture
+# dp:no-auth| def http() -> TestClient:
+# dp:no-auth|     return TestClient(app, raise_server_exceptions=False)

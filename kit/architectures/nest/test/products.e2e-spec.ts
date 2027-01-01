@@ -1,20 +1,23 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+// dp:no-auth| import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { setupApp } from '../src/app.setup.js';
 import { PrismaService } from '../src/shared/prisma.service.js';
-import { signIn } from './session.js';
+import { signIn } from './session.js'; // dp:auth
 
 describe('products', () => {
   let app: INestApplication;
-  let http: Awaited<ReturnType<typeof signIn>>;
+  let http: Awaited<ReturnType<typeof signIn>>; // dp:auth
+  // dp:no-auth| let http: ReturnType<typeof request>;
   const create = (name: string, price = '10.50') => http.post('/api/products').send({ name, price });
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = setupApp(module.createNestApplication());
     await app.init();
-    http = await signIn(app, 'operator');
+    http = await signIn(app, 'operator'); // dp:auth
+    // dp:no-auth| http = request(app.getHttpServer());
   });
   beforeEach(() => app.get(PrismaService).product.deleteMany());
   afterAll(() => app.close());

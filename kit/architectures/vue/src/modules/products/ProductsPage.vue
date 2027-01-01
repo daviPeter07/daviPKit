@@ -11,7 +11,7 @@ import ListSkeleton from '@/components/kit/ListSkeleton.vue'
 import ListToolbar from '@/components/kit/ListToolbar.vue'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
-import { useCan } from '@/modules/auth/user'
+import { useCan } from '@/modules/auth/user' // dp:auth
 import { formatMoney } from '@/shared/money'
 import { productFilters, productsQuery } from './product-queries'
 
@@ -21,7 +21,7 @@ const columns: Column[] = [
   { key: 'price', header: 'Preço', align: 'right' },
 ]
 
-const can = useCan()
+const can = useCan() // dp:auth
 const { query } = useListQuery(productFilters)
 // The previous rows stay while the next ones arrive, so that the screen does not blink.
 const { data, isPending, isPlaceholderData, refetch } = useQuery(
@@ -32,9 +32,12 @@ const { data, isPending, isPlaceholderData, refetch } = useQuery(
 <template>
   <div class="flex min-h-9 flex-wrap items-center justify-between gap-3">
     <h1 class="text-2xl font-semibold">Produtos</h1>
+    <!-- dp:auth { -->
     <RouterLink v-if="can('products:write')" to="/products/new" :class="buttonVariants()">
       Novo produto
     </RouterLink>
+    <!-- dp:auth } -->
+    <!-- dp:no-auth| <RouterLink to="/products/new" :class="buttonVariants()">Novo produto</RouterLink> -->
   </div>
   <ListToolbar search-label="Buscar por nome" :filters="productFilters" />
   <ListSkeleton v-if="isPending" />
@@ -51,13 +54,13 @@ const { data, isPending, isPlaceholderData, refetch } = useQuery(
   >
     <template #cell-name="{ row }">
       <RouterLink
-        v-if="can('products:write')"
+        v-if="can('products:write')" <!-- dp:auth -->
         :to="`/products/${row.id}`"
         class="font-medium underline-offset-4 hover:underline"
       >
         {{ row.name }}
       </RouterLink>
-      <template v-else>{{ row.name }}</template>
+      <template v-else>{{ row.name }}</template> <!-- dp:auth -->
     </template>
     <template #cell-active="{ row }">
       <Badge :variant="row.active ? 'secondary' : 'outline'">
@@ -66,18 +69,23 @@ const { data, isPending, isPlaceholderData, refetch } = useQuery(
     </template>
     <template #cell-price="{ row }">{{ formatMoney(row.price) }}</template>
     <template #empty>
+      <!-- dp:auth { -->
       <EmptyState
         v-if="can('products:write')"
         title="Nenhum produto ainda"
         description="Cadastre o primeiro para começar."
       >
+      <!-- dp:auth } -->
+      <!-- dp:no-auth| <EmptyState title="Nenhum produto ainda" description="Cadastre o primeiro para começar."> -->
         <RouterLink to="/products/new" :class="buttonVariants()">Novo produto</RouterLink>
       </EmptyState>
+      <!-- dp:auth { -->
       <EmptyState
         v-else
         title="Nenhum produto ainda"
         description="Quando alguém cadastrar, eles aparecem aqui."
       />
+      <!-- dp:auth } -->
     </template>
   </DataTable>
 </template>

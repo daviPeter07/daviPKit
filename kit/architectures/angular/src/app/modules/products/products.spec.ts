@@ -20,11 +20,12 @@ const list = (name: string) => ({
 });
 const failure = { status: 500, statusText: 'Internal Server Error' };
 
-async function open(path: string, permissions = ['products:read', 'products:write']) {
+async function open(path: string, permissions = ['products:read', 'products:write']) { // dp:auth
+// dp:no-auth| async function open(path: string) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
   });
-  queryClient.setQueryData(['user'], { permissions });
+  queryClient.setQueryData(['user'], { permissions }); // dp:auth
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -61,6 +62,7 @@ it('lets the person try again when the list fails', async () => {
   expect(await screen.findByText('Café')).toBeVisible();
 });
 
+// dp:auth {
 it('does not offer what a viewer cannot do', async () => {
   await open('/products', ['products:read']);
   (await request('GET', '/api/products')).flush(list('Café'));
@@ -68,6 +70,7 @@ it('does not offer what a viewer cannot do', async () => {
   expect(screen.queryByRole('link')).toBeNull();
 });
 
+// dp:auth }
 it('creates, with the price as the API expects, and the list asks again', async () => {
   await open('/products');
   (await request('GET', '/api/products')).flush(list('Café'));

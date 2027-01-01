@@ -38,13 +38,17 @@ Meu kit para começar e evoluir projetos. Com o executável `dp`, você leva rul
 dp new
 ```
 
-Ele pergunta o nome, o tipo, o front, o backend e os agentes que você usa. Em poucos minutos entrega o projeto com banco, login, papéis de acesso, um módulo de exemplo da tabela à tela, testes, rules e skills.
+Ele pergunta o nome, o tipo, o front, o backend, se você quer login e os agentes que você usa. Em poucos minutos entrega o projeto com banco, um módulo de exemplo da tabela à tela, testes, rules e skills.
+
+Login é opcional. O `dp` pergunta `Adicionar login? (y/N)`, e o padrão é não. Com ele, o projeto vem também com usuários, papéis de acesso e rotas protegidas. Sem ele, a API fica aberta para quem chegar nela.
 
 Para pular as perguntas, como em scripts e agentes:
 
 ```sh
-dp new estoque-facil --type management --front next --back nest --agents claude,codex --yes
+dp new estoque-facil --type management --front next --back nest --auth --agents claude,codex --yes
 ```
+
+Sem `--auth`, o projeto vem sem login.
 
 Precisa do Git, do Node.js 22.18 ou mais novo e do Docker, que roda o banco. Com `--front angular`, o Node.js precisa ser o 22.22.3, o 24.15 ou um mais novo. Com `--back spring`, também do Java 21 ou mais novo. Com `--back fastapi`, do [uv](https://docs.astral.sh/uv), que instala o Python.
 
@@ -74,7 +78,7 @@ Se um arquivo do projeto estiver diferente do kit, ele é mantido. Use `--force`
 | --- | --- |
 | Rules | Gerais e de sistemas de gestão |
 | Skills | `start-frontend`, `start-backend`, `start-database` e `new-module` |
-| `dp new` | Next.js, Vue ou Angular, com NestJS, Spring Boot ou FastAPI e PostgreSQL, com login |
+| `dp new` | Next.js, Vue ou Angular, com NestJS, Spring Boot ou FastAPI e PostgreSQL. Login opcional |
 | Componentes | Next.js, Vue e Angular: menu lateral, tabela com filtros, formulário, confirmação de exclusão e estados de carregando, vazio e erro |
 
 As skills atendem Next.js, Vue e Angular no front, e NestJS, Spring Boot e FastAPI no back.

@@ -37,6 +37,8 @@ logging:
   level:
     # Repeats errors that the API already answers or logs, such as a duplicate.
     org.hibernate.orm.jdbc.error: error
+# dp:auth {
 
 session:
   secure-cookie: ${SECURE_COOKIE:true}
+# dp:auth }

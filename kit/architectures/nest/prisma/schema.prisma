@@ -20,6 +20,7 @@ model Product {
   @@index([sortName, id])
   @@map("products")
 }
+// dp:auth {
 
 enum Role {
   admin
@@ -61,3 +62,4 @@ model LoginAttempt {
 
   @@map("login_attempts")
 }
+// dp:auth }

@@ -26,7 +26,7 @@ func (p *Project) createVue() error {
 	// shadcn-vue only accepts a project with Tailwind and the alias in place.
 	if err := edit(filepath.Join(web, "vite.config.ts"),
 		"import vue from '@vitejs/plugin-vue'\n", "import tailwindcss from '@tailwindcss/vite'\nimport vue from '@vitejs/plugin-vue'\n",
-		"// https://vite.dev/config/\n", `// The browser only talks to this origin, so the session cookie just works. In
+		"// https://vite.dev/config/\n", `// The browser only talks to this origin: cookies just work, with no CORS. In
 // production, the server that delivers the files has to do the same.
 const proxy = { '/api': process.env.API_URL ?? 'http://localhost:3001' }
 

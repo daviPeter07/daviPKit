@@ -28,10 +28,12 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-flyway</artifactId>
 		</dependency>
+		<!-- dp:auth { -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security</artifactId>
 		</dependency>
+		<!-- dp:auth } -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
@@ -44,6 +46,7 @@
 			<groupId>org.flywaydb</groupId>
 			<artifactId>flyway-database-postgresql</artifactId>
 		</dependency>
+		<!-- dp:auth { -->
 		<dependency>
 			<!-- Argon2, which Spring Security uses for the passwords -->
 			<groupId>org.bouncycastle</groupId>
@@ -51,6 +54,7 @@
 			<version>1.87</version>
 			<scope>runtime</scope>
 		</dependency>
+		<!-- dp:auth } -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-docker-compose</artifactId>
@@ -77,11 +81,13 @@
 			<artifactId>spring-boot-starter-flyway-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- dp:auth { -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- dp:auth } -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation-test</artifactId>
@@ -114,15 +120,18 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<!-- dp:auth { -->
 				<configuration>
 					<environmentVariables>
 						<!-- Development has no HTTPS. The jar does not get this. -->
 						<SECURE_COOKIE>false</SECURE_COOKIE>
 					</environmentVariables>
 				</configuration>
+				<!-- dp:auth } -->
 			</plugin>
 		</plugins>
 	</build>
+<!-- dp:auth { -->
 
 	<profiles>
 		<!-- ./mvnw -q spring-boot:run -P create-user -->
@@ -133,5 +142,6 @@
 			</properties>
 		</profile>
 	</profiles>
+<!-- dp:auth } -->
 
 </project>

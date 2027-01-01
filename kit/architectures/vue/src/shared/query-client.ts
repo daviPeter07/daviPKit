@@ -1,5 +1,7 @@
-import { QueryCache, QueryClient } from '@tanstack/vue-query'
-import { ApiError, openLogin } from './api'
+import { QueryCache, QueryClient } from '@tanstack/vue-query' // dp:auth
+import { ApiError, openLogin } from './api' // dp:auth
+// dp:no-auth| import { QueryClient } from '@tanstack/vue-query'
+// dp:no-auth| import { ApiError } from './api'
 
 const status = (error: unknown) => (error instanceof ApiError ? error.status : undefined)
 
@@ -13,10 +15,12 @@ export const queryClient = new QueryClient({
       retry: (failures, error) => failures < 1 && (status(error) ?? 500) >= 500,
     },
   },
+  // dp:auth {
   queryCache: new QueryCache({
     // The guard of the router already takes care of its own question.
     onError: (error, query) => {
       if (status(error) === 401 && !query.meta?.guard) openLogin()
     },
   }),
+  // dp:auth }
 })

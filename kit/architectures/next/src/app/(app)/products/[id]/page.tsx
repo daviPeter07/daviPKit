@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/kit/states";
-import { allow } from "@/modules/auth/user";
+import { allow } from "@/modules/auth/user"; // dp:auth
 import { ProductForm } from "@/modules/products/product-form";
 import { getProduct } from "@/modules/products/products";
 
@@ -19,7 +19,7 @@ export default function EditProductPage({ params }: PageProps<"/products/[id]">)
 }
 
 async function EditProduct({ params }: Pick<PageProps<"/products/[id]">, "params">) {
-  await allow("products:write");
+  await allow("products:write"); // dp:auth
   const product = await getProduct((await params).id);
   return <ProductForm key={product.updatedAt} product={product} />;
 }

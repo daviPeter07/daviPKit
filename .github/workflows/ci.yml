@@ -23,12 +23,17 @@ jobs:
       - run: go test ./...
       - run: go run ./cmd/dp list
 
-  # Creates a real project with the official tools and uses it.
+  # Each job below creates a real project with the official tools and uses it,
+  # with login and, on Linux, also without.
   project:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        login: [--auth]
+        include:
+          - os: ubuntu-latest
+            login: ""
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -43,7 +48,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: go run ./cmd/dp new demo --yes --agents claude,codex --dir "$RUNNER_TEMP"
+      - run: go run ./cmd/dp new demo --yes ${{ matrix.login }} --agents claude,codex --dir "$RUNNER_TEMP"
       - name: Check the frontend
         working-directory: ${{ runner.temp }}/demo/apps/web
         run: |
@@ -58,13 +63,15 @@ jobs:
         working-directory: ${{ runner.temp }}/demo/apps/api
         env:
           USER_PASSWORD: only for this test
-          API_PASSWORD: only for this test
+          API_PASSWORD: ${{ matrix.login && 'only for this test' }}
         run: |
           npm run test:e2e
           docker compose up -d --wait
           npm run db:deploy
-          npm run user:create -- --name Admin --email admin@example.com --role admin
-          npm run user:create -- --name Viewer --email viewer@example.com --role viewer
+          if [ -n "$API_PASSWORD" ]; then
+            npm run user:create -- --name Admin --email admin@example.com --role admin
+            npm run user:create -- --name Viewer --email viewer@example.com --role viewer
+          fi
           node dist/main.js &
           curl --retry 20 --retry-delay 1 --retry-connrefused --silent --fail http://localhost:3001/health
           node --test "$GITHUB_WORKSPACE/test/contract/contract.test.mjs"
@@ -75,6 +82,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        login: [--auth]
+        include:
+          - os: ubuntu-latest
+            login: ""
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -85,7 +96,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: go run ./cmd/dp new demo --yes --front none --back spring --dir "${{ runner.temp }}"
+      - run: go run ./cmd/dp new demo --yes ${{ matrix.login }} --front none --back spring --dir "${{ runner.temp }}"
       # The Windows runner has no Linux containers.
       - name: Build the API
         if: runner.os == 'Windows'
@@ -96,11 +107,13 @@ jobs:
         working-directory: ${{ runner.temp }}/demo/apps/api
         env:
           USER_PASSWORD: only for this test
-          API_PASSWORD: only for this test
+          API_PASSWORD: ${{ matrix.login && 'only for this test' }}
         run: |
           ./mvnw -q -B verify
-          ./mvnw -q -B spring-boot:run -P create-user -Dspring-boot.run.arguments="--name=Admin --email=admin@example.com --role=admin"
-          ./mvnw -q -B spring-boot:run -P create-user -Dspring-boot.run.arguments="--name=Viewer --email=viewer@example.com --role=viewer"
+          if [ -n "$API_PASSWORD" ]; then
+            ./mvnw -q -B spring-boot:run -P create-user -Dspring-boot.run.arguments="--name=Admin --email=admin@example.com --role=admin"
+            ./mvnw -q -B spring-boot:run -P create-user -Dspring-boot.run.arguments="--name=Viewer --email=viewer@example.com --role=viewer"
+          fi
           ./mvnw -q -B spring-boot:run &
           curl --retry 30 --retry-delay 1 --retry-connrefused --silent --fail http://localhost:3001/health
           node --test "$GITHUB_WORKSPACE/test/contract/contract.test.mjs"
@@ -111,6 +124,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        login: [--auth]
+        include:
+          - os: ubuntu-latest
+            login: ""
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -121,7 +138,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: pipx install uv
-      - run: go run ./cmd/dp new demo --yes --front none --back fastapi --dir "$RUNNER_TEMP"
+      - run: go run ./cmd/dp new demo --yes ${{ matrix.login }} --front none --back fastapi --dir "$RUNNER_TEMP"
       - name: Check the API
         working-directory: ${{ runner.temp }}/demo/apps/api
         run: uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run python -c "import app.main"
@@ -131,13 +148,15 @@ jobs:
         working-directory: ${{ runner.temp }}/demo/apps/api
         env:
           USER_PASSWORD: only for this test
-          API_PASSWORD: only for this test
+          API_PASSWORD: ${{ matrix.login && 'only for this test' }}
         run: |
           uv run pytest
           docker compose up -d --wait
           uv run alembic upgrade head
-          uv run create-user --name Admin --email admin@example.com --role admin
-          uv run create-user --name Viewer --email viewer@example.com --role viewer
+          if [ -n "$API_PASSWORD" ]; then
+            uv run create-user --name Admin --email admin@example.com --role admin
+            uv run create-user --name Viewer --email viewer@example.com --role viewer
+          fi
           uv run fastapi run --port 3001 &
           curl --retry 20 --retry-delay 1 --retry-connrefused --silent --fail http://localhost:3001/health
           node --test "$GITHUB_WORKSPACE/test/contract/contract.test.mjs"
@@ -148,6 +167,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        login: [--auth]
+        include:
+          - os: ubuntu-latest
+            login: ""
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -160,7 +183,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: go run ./cmd/dp new demo --yes --front vue --back none --dir "$RUNNER_TEMP"
+      - run: go run ./cmd/dp new demo --yes ${{ matrix.login }} --front vue --back none --dir "$RUNNER_TEMP"
       - name: Check the frontend
         working-directory: ${{ runner.temp }}/demo/apps/web
         run: npm run lint && npm test && npm run build
@@ -171,6 +194,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        login: [--auth]
+        include:
+          - os: ubuntu-latest
+            login: ""
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -183,7 +210,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: go run ./cmd/dp new demo --yes --front angular --back none --dir "$RUNNER_TEMP"
+      - run: go run ./cmd/dp new demo --yes ${{ matrix.login }} --front angular --back none --dir "$RUNNER_TEMP"
       - name: Check the frontend
         working-directory: ${{ runner.temp }}/demo/apps/web
         run: npm run lint && npm test && npm run build

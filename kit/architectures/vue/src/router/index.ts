@@ -1,24 +1,28 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import AppLayout from '@/layouts/AppLayout.vue'
-import { guard } from '@/modules/auth/guard'
+import { guard } from '@/modules/auth/guard' // dp:auth
 import { productRoutes } from '@/modules/products/routes'
 
 declare module 'vue-router' {
   interface RouteMeta {
     title?: string
+    // dp:auth {
     /** Opens without a login. */
     public?: boolean
     /** To the others, the page does not exist. */
     permission?: string
+    // dp:auth }
   }
 }
 
 export const routes: RouteRecordRaw[] = [
+  // dp:auth {
   {
     path: '/login',
     component: () => import('@/modules/auth/LoginPage.vue'),
     meta: { title: 'Entrar', public: true },
   },
+  // dp:auth }
   {
     path: '/',
     component: AppLayout,
@@ -42,7 +46,7 @@ const router = createRouter({
   scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? undefined : { top: 0 }),
 })
 
-router.beforeEach(guard)
+router.beforeEach(guard) // dp:auth
 router.afterEach((to) => {
   document.title = to.meta.title ? `${to.meta.title} | __NAME__` : '__NAME__'
 })

@@ -13,7 +13,7 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize; // dp:auth
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -68,7 +68,7 @@ class ProductController {
 	}
 
 	@GetMapping
-	@PreAuthorize("hasAuthority('products:read')")
+	@PreAuthorize("hasAuthority('products:read')") // dp:auth
 	PageResponse<ProductResponse> list(@RequestParam(defaultValue = "1") @Min(1) @Max(1_000_000) int page,
 			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize,
 			@RequestParam(defaultValue = "") String search, @RequestParam(required = false) Boolean active) {
@@ -76,27 +76,27 @@ class ProductController {
 	}
 
 	@GetMapping("/{id}")
-	@PreAuthorize("hasAuthority('products:read')")
+	@PreAuthorize("hasAuthority('products:read')") // dp:auth
 	ProductResponse get(@PathVariable UUID id) {
 		return ProductResponse.of(products.get(id));
 	}
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	@PreAuthorize("hasAuthority('products:write')")
+	@PreAuthorize("hasAuthority('products:write')") // dp:auth
 	ProductResponse create(@Valid @RequestBody CreateProduct body) {
 		return ProductResponse.of(products.create(body));
 	}
 
 	@PatchMapping("/{id}")
-	@PreAuthorize("hasAuthority('products:write')")
+	@PreAuthorize("hasAuthority('products:write')") // dp:auth
 	ProductResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateProduct body) {
 		return ProductResponse.of(products.update(id, body));
 	}
 
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	@PreAuthorize("hasAuthority('products:write')")
+	@PreAuthorize("hasAuthority('products:write')") // dp:auth
 	void remove(@PathVariable UUID id) {
 		products.remove(id);
 	}
