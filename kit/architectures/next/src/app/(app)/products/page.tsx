@@ -1,25 +1,29 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ListToolbar } from "@/components/kit/list-toolbar";
+import { ListSkeleton } from "@/components/kit/states";
 import { can } from "@/modules/auth/user";
-import { ProductForm } from "@/modules/products/product-form";
-import { ProductList } from "@/modules/products/product-list";
+import { NewProductLink, ProductList, productFilters } from "@/modules/products/product-list";
 
 export const metadata: Metadata = { title: "Produtos" };
 
 export default function ProductsPage({ searchParams }: PageProps<"/products">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="text-2xl font-semibold">Produtos</h1>
+    <>
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Produtos</h1>
+        <Suspense>
+          <Actions />
+        </Suspense>
+      </div>
       <Suspense>
-        <NewProduct />
+        <ListToolbar searchLabel="Buscar por nome" filters={productFilters} />
       </Suspense>
-      <Suspense fallback={<p className="text-muted-foreground">Carregando…</p>}>
-        <ProductList query={searchParams} />
+      <Suspense fallback={<ListSkeleton />}>
+        <ProductList searchParams={searchParams} />
       </Suspense>
-    </main>
+    </>
   );
 }
 
-async function NewProduct() {
-  return (await can("products:write")) && <ProductForm />;
-}
+const Actions = async () => (await can("products:write")) && <NewProductLink />;

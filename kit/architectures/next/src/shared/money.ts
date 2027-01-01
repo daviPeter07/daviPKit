@@ -8,3 +8,6 @@ export function parseMoney(text: string) {
   const clean = text.replace(/R\$|\s/g, "");
   return clean.includes(",") ? clean.replaceAll(".", "").replace(",", ".") : clean;
 }
+
+/** "1234.50" → "1234,50", to fill a field that the person edits. */
+export const moneyToInput = (value: string) => value.replace(".", ",");

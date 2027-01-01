@@ -81,7 +81,7 @@ func (p *Project) Steps() []Step {
 	if p.Back == "nest" {
 		steps = append(steps, Step{"Criar a API em NestJS com PostgreSQL", p.createNest})
 	}
-	return append(steps, Step{"Adicionar rules e skills", p.addKit})
+	return append(steps, Step{"Adicionar rules, skills e componentes", p.addKit})
 }
 
 func (p *Project) createBase() error {
@@ -127,7 +127,12 @@ func (p *Project) addKit() error {
 	for _, s := range skills {
 		items = append(items, p.catalog.Find("skill", s)...)
 	}
-	_, err := install.Add(p.Root, p.version, p.catalog, items, install.Options{Agents: p.Agents})
+	opt := install.Options{Agents: p.Agents}
+	if p.Front == "next" {
+		items = append(items, p.catalog.Find("component", "next")...)
+		opt.Components = "apps/web/src/components/kit"
+	}
+	_, err := install.Add(p.Root, p.version, p.catalog, items, opt)
 	return err
 }
 

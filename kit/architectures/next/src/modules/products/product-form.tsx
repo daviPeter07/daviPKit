@@ -1,46 +1,69 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
-import { Field } from "@/shared/field";
-import { parseMoney } from "@/shared/money";
-import { type FormErrors, send } from "@/shared/problem";
+import { z } from "zod";
+import { ConfirmDelete } from "@/components/kit/confirm-delete";
+import { Field, RecordForm, SelectField } from "@/components/kit/record-form";
+import { buttonVariants } from "@/components/ui/button";
+import { NativeSelectOption } from "@/components/ui/native-select";
+import { moneyToInput, parseMoney } from "@/shared/money";
+import { send } from "@/shared/problem";
+import type { Product } from "./products";
 
-export function ProductForm() {
+const schema = z.object({
+  name: z.string().trim().min(1, "Informe o nome").max(120),
+  price: z
+    .string()
+    .transform(parseMoney)
+    .pipe(z.string().regex(/^\d{1,12}(\.\d{1,2})?$/, "Informe um valor como 10,50")),
+  active: z.enum(["true", "false"]).transform((value) => value === "true"),
+});
+
+/** Creates a product or, when it receives one, edits it. */
+export function ProductForm({ product }: { product?: Product }) {
   const router = useRouter();
-  const [errors, setErrors] = useState<FormErrors>({ fields: {} });
-  const [saving, startSaving] = useTransition();
+  const path = product ? `/api/products/${product.id}` : "/api/products";
 
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    startSaving(async () => {
-      const failed = await send("POST", "/api/products", {
-        name: data.get("name"),
-        price: parseMoney(String(data.get("price"))),
-      });
-      setErrors(failed ?? { fields: {} });
-      if (failed) return;
-      form.reset();
-      router.refresh();
-    });
+  function close() {
+    router.push("/products");
+    router.refresh(); // the list may be in memory, from before the change
   }
 
   return (
-    <form onSubmit={save} noValidate className="flex flex-col gap-4 rounded-lg border p-4">
-      <h2 className="font-medium">Novo produto</h2>
-      <Field name="name" label="Nome" error={errors.fields.name} autoComplete="off" />
-      <Field name="price" label="Preço" error={errors.fields.price} inputMode="decimal" placeholder="0,00" autoComplete="off" />
-      {errors.form && (
-        <p role="alert" className="text-sm text-destructive">
-          {errors.form}
-        </p>
-      )}
-      <Button type="submit" disabled={saving} className="self-start">
-        {saving ? "Salvando…" : "Salvar"}
-      </Button>
-    </form>
+    <RecordForm
+      schema={schema}
+      send={(data) => send(product ? "PATCH" : "POST", path, data)}
+      onSaved={close}
+      actions={
+        <>
+          <Link href="/products" className={buttonVariants({ variant: "ghost" })}>
+            Cancelar
+          </Link>
+          {product && (
+            <span className="ml-auto">
+              <ConfirmDelete
+                name={product.name}
+                remove={async () => (await send("DELETE", path))?.form ?? null}
+                onRemoved={close}
+              />
+            </span>
+          )}
+        </>
+      }
+    >
+      <Field name="name" label="Nome" defaultValue={product?.name} />
+      <Field
+        name="price"
+        label="Preço"
+        inputMode="decimal"
+        placeholder="0,00"
+        defaultValue={product && moneyToInput(product.price)}
+      />
+      <SelectField name="active" label="Situação" defaultValue={String(product?.active ?? true)}>
+        <NativeSelectOption value="true">Ativo</NativeSelectOption>
+        <NativeSelectOption value="false">Inativo</NativeSelectOption>
+      </SelectField>
+    </RecordForm>
   );
 }
