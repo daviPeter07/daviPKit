@@ -60,6 +60,11 @@ func (p *Project) CheckTools() (warning string, err error) {
 			warnings = append(warnings, "O Java 21 ou mais novo não está instalado. O projeto será criado, mas a API só roda com ele: https://adoptium.net")
 		}
 	}
+	if p.Back == "fastapi" {
+		if _, err := p.run(".", "uv", "--version"); err != nil {
+			return "", errors.New("o uv, que instala o Python e as bibliotecas, não está instalado: https://docs.astral.sh/uv/getting-started/installation")
+		}
+	}
 	if p.Back != "none" {
 		if _, err := p.run(".", "docker", "--version"); err != nil {
 			warnings = append(warnings, "O Docker não está instalado. O projeto será criado, mas o banco só sobe com ele: https://www.docker.com/get-started")
