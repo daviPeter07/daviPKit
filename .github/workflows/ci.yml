@@ -68,3 +68,39 @@ jobs:
           node dist/main.js &
           curl --retry 20 --retry-delay 1 --retry-connrefused --silent --fail http://localhost:3001/health
           node --test "$GITHUB_WORKSPACE/test/contract/contract.test.mjs"
+
+  # The same with Spring Boot, which has to pass the same contract.
+  spring:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: go run ./cmd/dp new demo --yes --front none --back spring --dir "${{ runner.temp }}"
+      # The Windows runner has no Linux containers.
+      - name: Build the API
+        if: runner.os == 'Windows'
+        working-directory: ${{ runner.temp }}/demo/apps/api
+        run: .\mvnw.cmd -q -B -DskipTests package
+      - name: Test the API and its contract
+        if: runner.os == 'Linux'
+        working-directory: ${{ runner.temp }}/demo/apps/api
+        env:
+          USER_PASSWORD: only for this test
+          API_PASSWORD: only for this test
+        run: |
+          ./mvnw -q -B verify
+          ./mvnw -q -B spring-boot:run -P create-user -Dspring-boot.run.arguments="--name=Admin --email=admin@example.com --role=admin"
+          ./mvnw -q -B spring-boot:run -P create-user -Dspring-boot.run.arguments="--name=Viewer --email=viewer@example.com --role=viewer"
+          ./mvnw -q -B spring-boot:run &
+          curl --retry 30 --retry-delay 1 --retry-connrefused --silent --fail http://localhost:3001/health
+          node --test "$GITHUB_WORKSPACE/test/contract/contract.test.mjs"
