@@ -46,7 +46,9 @@ jobs:
       - run: go run ./cmd/dp new demo --yes --agents claude,codex --dir "$RUNNER_TEMP"
       - name: Check the frontend
         working-directory: ${{ runner.temp }}/demo/apps/web
-        run: npm run lint && npm test && npm run build
+        run: |
+          npm run lint && npm test && npm run build
+          grep -q 'Pular para o conteúdo' .next/server/app/index.html  # the start page is the one of the kit
       - name: Check the API
         working-directory: ${{ runner.temp }}/demo/apps/api
         run: npm run lint && npm run build

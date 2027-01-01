@@ -1,9 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ProductForm } from "./product-form";
 
-const refresh = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const api = vi.fn<typeof fetch>();
 beforeEach(() => {
@@ -11,33 +11,40 @@ beforeEach(() => {
   vi.stubGlobal("fetch", api);
 });
 
-function fill(name: string, price: string) {
-  render(<ProductForm />);
-  fireEvent.change(screen.getByLabelText("Nome"), { target: { value: name } });
-  fireEvent.change(screen.getByLabelText("Preço"), { target: { value: price } });
-  fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
-}
+const product = { id: "1", name: "Café", price: "1234.50", active: false, createdAt: "", updatedAt: "" };
+const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const save = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: "Salvar" })));
+const sent = () => ({ url: api.mock.calls[0][0], method: api.mock.calls[0][1]?.method, body: JSON.parse(String(api.mock.calls[0][1]?.body)) });
 
-it("sends the price as the API expects and clears the form", async () => {
+it("creates, with the price as the API expects, and goes back to the list", async () => {
   api.mockResolvedValue(Response.json({}, { status: 201 }));
-  fill("Café", "1.234,50");
-  await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
-  expect(JSON.parse(String(api.mock.calls[0][1]?.body))).toEqual({ name: "Café", price: "1234.50" });
-  expect(screen.getByLabelText("Nome")).toHaveValue("");
+  render(<ProductForm />);
+  fill("Nome", "Chá");
+  fill("Preço", "1.234,5");
+  await save();
+  expect(sent()).toEqual({ url: "/api/products", method: "POST", body: { name: "Chá", price: "1234.5", active: true } });
+  expect(router.push).toHaveBeenCalledWith("/products");
 });
 
-it("shows the error of the API next to the field and keeps what was typed", async () => {
-  api.mockResolvedValue(
-    Response.json({ detail: "Dados inválidos", errors: [{ field: "price", message: "Informe um valor com até 2 casas decimais" }] }, { status: 422 }),
-  );
-  fill("Café", "abc");
-  await screen.findByText("Informe um valor com até 2 casas decimais");
-  expect(screen.getByLabelText("Preço")).toBeInvalid();
-  expect(screen.getByLabelText("Nome")).toHaveValue("Café");
+it("edits starting from what is saved", async () => {
+  api.mockResolvedValue(Response.json({}));
+  render(<ProductForm product={product} />);
+  expect(screen.getByLabelText("Preço")).toHaveValue("1234,50");
+  await save();
+  expect(sent()).toEqual({ url: "/api/products/1", method: "PATCH", body: { name: "Café", price: "1234.50", active: false } });
+});
+
+it("shows what the API refused", async () => {
+  api.mockResolvedValue(Response.json({ detail: "Já existe um produto com este nome" }, { status: 409 }));
+  render(<ProductForm product={product} />);
+  await save();
+  expect(screen.getByRole("alert")).toHaveTextContent("Já existe um produto com este nome");
+  expect(router.push).not.toHaveBeenCalled();
 });
 
 it("says when the server is unreachable", async () => {
   api.mockRejectedValue(new TypeError("fetch failed"));
-  fill("Café", "1");
-  expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível falar com o servidor");
+  render(<ProductForm product={product} />);
+  await save();
+  expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível falar com o servidor");
 });

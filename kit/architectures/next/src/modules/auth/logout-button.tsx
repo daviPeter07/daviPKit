@@ -18,7 +18,7 @@ export function LogoutButton() {
 
   return (
     <Button variant="outline" size="sm" onClick={leave} disabled={state === "leaving"}>
-      {state === "failed" ? "Não saiu. Tentar de novo" : "Sair"}
+      {state === "failed" ? "Tentar de novo" : "Sair"}
     </Button>
   );
 }

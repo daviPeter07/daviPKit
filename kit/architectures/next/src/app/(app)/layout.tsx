@@ -1,27 +1,26 @@
-import Link from "next/link";
+import { House, Package } from "lucide-react";
 import { Suspense } from "react";
+import { AppShell } from "@/components/kit/app-shell";
 import { UserMenu } from "@/modules/auth/user-menu";
+
+const items = [
+  { href: "/", label: "Início", icon: <House /> },
+  { href: "/products", label: "Produtos", icon: <Package /> },
+];
 
 /** Every page that needs a login. */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <>
-      <header className="border-b">
-        <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-4 px-6">
-          <nav aria-label="Principal" className="flex shrink-0 items-center gap-4 text-sm">
-            <Link href="/" className="font-semibold">
-              __NAME__
-            </Link>
-            <Link href="/products" className="text-muted-foreground hover:text-foreground">
-              Produtos
-            </Link>
-          </nav>
-          <Suspense>
-            <UserMenu />
-          </Suspense>
-        </div>
-      </header>
+    <AppShell
+      name="__NAME__"
+      items={items}
+      user={
+        <Suspense>
+          <UserMenu />
+        </Suspense>
+      }
+    >
       {children}
-    </>
+    </AppShell>
   );
 }

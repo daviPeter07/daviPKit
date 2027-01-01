@@ -1,0 +1,2 @@
+description: Button that asks for confirmation before it deletes a record.
+shadcn: [alert-dialog, button]

@@ -43,8 +43,11 @@ type Options struct {
 	// Agents that get the skills. Empty keeps the choice saved in the project,
 	// or Claude Code when there is none.
 	Agents []string
-	Force  bool
-	DryRun bool
+	// Components is the folder that gets the components, relative to the
+	// project and with /.
+	Components string
+	Force      bool
+	DryRun     bool
 }
 
 // FindRoot returns the closest folder, from dir up, that is a project.
@@ -86,7 +89,7 @@ func Add(root, version string, cat *catalog.Catalog, items []catalog.Item, opt O
 		if it.Type == "skill" && len(m.Agents) == 0 {
 			m.Agents = []string{"claude"}
 		}
-		for _, dir := range targets(it, m.Agents) {
+		for _, dir := range targets(it, m.Agents, opt.Components) {
 			for _, file := range it.Files {
 				f, err := plan(root, dir+"/"+file.Name, file.Content, opt.Force)
 				if err != nil {
@@ -95,7 +98,7 @@ func Add(root, version string, cat *catalog.Catalog, items []catalog.Item, opt O
 				res.Files = append(res.Files, f)
 			}
 		}
-		m.add(it)
+		m.add(it, opt.Components)
 	}
 
 	installed, err := m.keepInstalled(root, cat, res.Files)
@@ -127,9 +130,12 @@ func Add(root, version string, cat *catalog.Catalog, items []catalog.Item, opt O
 const rulesDir = ".claude/rules"
 
 // targets returns the folders that receive the files of it.
-func targets(it catalog.Item, agents []string) []string {
-	if it.Type == "rule" {
+func targets(it catalog.Item, agents []string, components string) []string {
+	switch it.Type {
+	case "rule":
 		return []string{rulesDir}
+	case "component":
+		return []string{components}
 	}
 	var dirs []string
 	for _, a := range agents {

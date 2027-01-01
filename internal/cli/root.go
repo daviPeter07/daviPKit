@@ -76,7 +76,7 @@ func printJSON(w io.Writer, v any) error {
 }
 
 // types are the kinds of item that the kit has today.
-var types = []string{"rule", "skill"}
+var types = []string{"rule", "skill", "component"}
 
 func checkType(typ string) (string, error) {
 	for _, t := range types {

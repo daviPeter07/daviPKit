@@ -99,7 +99,7 @@ func TestShippedKit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	limit := map[string]int{"rule": 45, "skill": 250}
+	limit := map[string]int{"rule": 45, "skill": 250, "component": 250}
 	groups := map[string]int{}
 	for _, it := range c.Items {
 		groups[it.Type+"/"+it.Group]++
@@ -124,7 +124,7 @@ func TestShippedKit(t *testing.T) {
 			}
 		}
 	}
-	want := map[string]int{"rule/general": 5, "rule/management": 7, "skill/project": 1, "skill/start": 3}
+	want := map[string]int{"component/next": 5, "rule/general": 5, "rule/management": 7, "skill/project": 1, "skill/start": 3}
 	if !maps.Equal(groups, want) {
 		t.Errorf("groups = %v, want %v", groups, want)
 	}

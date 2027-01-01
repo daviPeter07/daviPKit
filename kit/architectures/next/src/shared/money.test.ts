@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatMoney, parseMoney } from "./money";
+import { formatMoney, moneyToInput, parseMoney } from "./money";
 
 it("formats without losing cents", () => {
   expect(formatMoney("999999999999.99")).toBe("R$\u00a0999.999.999.999,99");
@@ -12,4 +12,8 @@ it.each([
   ["abc", "abc"],
 ])("reads %s as %s", (typed, sent) => {
   expect(parseMoney(typed)).toBe(sent);
+});
+
+it("fills a field with what the person would type", () => {
+  expect(parseMoney(moneyToInput("1234.50"))).toBe("1234.50");
 });

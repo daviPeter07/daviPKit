@@ -1,9 +1,8 @@
+import type { FormErrors } from "@/components/kit/record-form";
 import { fullLoad } from "./full-load";
 
 /** The format of every error of the API (RFC 9457). */
 type Problem = { detail?: string; errors?: { field: string; message: string }[] };
-
-export type FormErrors = { form?: string; fields: Record<string, string> };
 
 const UNAVAILABLE = "Não foi possível falar com o servidor. Tente de novo.";
 
