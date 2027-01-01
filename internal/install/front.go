@@ -80,7 +80,10 @@ func (f Front) MissingPackages(names []string) []string {
 // MissingBase returns the components of the base, among names, that the app does not have yet.
 func (f Front) MissingBase(root string, names []string) []string {
 	return slices.DeleteFunc(slices.Clone(names), func(name string) bool {
-		_, err := os.Stat(filepath.Join(root, filepath.FromSlash(path.Join(f.Dir, f.src, "components", "ui", name+".tsx"))))
+		if f.Name == "next" { // a file there, a folder in the others
+			name += ".tsx"
+		}
+		_, err := os.Stat(filepath.Join(root, filepath.FromSlash(path.Join(f.Dir, f.src, "components", "ui", name))))
 		return err == nil
 	})
 }

@@ -76,10 +76,30 @@ func TestAddComponentWithNothingMissing(t *testing.T) {
 	}
 }
 
+func TestAddComponentToVue(t *testing.T) {
+	root := web(t, map[string]string{
+		"package.json":                        `{"dependencies":{"vue":"3","vue-router":"5"}}`,
+		"src/components/ui/button/Button.vue": "", "src/components/ui/alert-dialog/index.ts": "",
+	})
+	if next := addComponent(t, "confirm-delete", "--dir", root); len(next) != 0 {
+		t.Errorf("next = %q", next)
+	}
+	next := addComponent(t, "data-table", "--dir", root)
+	want := []string{"npx shadcn-vue@2 add empty input label native-select skeleton table", "npm install @lucide/vue"}
+	if !reflect.DeepEqual(next, want) {
+		t.Errorf("next = %q", next)
+	}
+	for _, f := range []string{"ConfirmDelete.vue", "DataTable.vue", "EmptyState.vue"} {
+		if _, err := os.Stat(filepath.Join(root, "src/components/kit", f)); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 func TestAddComponentErrors(t *testing.T) {
 	for want, files := range map[string]map[string]string{
 		"não encontrei um front":         {"README.md": ""},
-		"ainda não tem componentes para": {"package.json": `{"dependencies":{"vue":"3"}}`},
+		"ainda não tem componentes para": {"package.json": `{"dependencies":{"@angular/core":"22"}}`},
 		"há mais de um front":            {"apps/a/package.json": `{"dependencies":{"next":"16"}}`, "apps/b/package.json": `{"dependencies":{"next":"16"}}`},
 	} {
 		root := web(t, files)

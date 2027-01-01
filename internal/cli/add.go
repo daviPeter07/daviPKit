@@ -169,6 +169,9 @@ func printResult(w io.Writer, res install.Result) {
 	}
 }
 
+// shadcn is the tool that installs the components of the base in each front.
+var shadcn = map[string]string{"next": "shadcn@4", "vue": "shadcn-vue@2"}
+
 // missing returns the commands that install what the components use and the app
 // does not have. dp does not run them: they download code from elsewhere.
 func missing(root string, front install.Front, items []catalog.Item) []string {
@@ -183,7 +186,7 @@ func missing(root string, front install.Front, items []catalog.Item) []string {
 	}
 	slices.Sort(base)
 	if base = front.MissingBase(root, slices.Compact(base)); len(base) > 0 {
-		commands = append(commands, "npx shadcn@4 add "+strings.Join(base, " "))
+		commands = append(commands, "npx "+shadcn[front.Name]+" add "+strings.Join(base, " "))
 	}
 	slices.Sort(packages)
 	if packages = front.MissingPackages(slices.Compact(packages)); len(packages) > 0 {

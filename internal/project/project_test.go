@@ -23,6 +23,20 @@ func tools(t *testing.T, override map[string]func(dir string) (string, error)) R
 			"apps/web/public/next.svg":    "<svg/>",
 			"apps/web/src/app/page.tsx":   "To get started",
 		},
+		"npx create-vue@3": {
+			"web/vite.config.ts":            "import vue from '@vitejs/plugin-vue'\n\n// https://vite.dev/config/\nexport default defineConfig({\n  plugins: [\n    vue(),\n  ],\n  resolve: {\n  },\n})\n",
+			"web/tsconfig.json":             "{\n  \"files\": [],\n}\n",
+			"web/eslint.config.ts":          "  skipFormatting,\n)\n",
+			"web/vitest.config.ts":          "      environment: 'jsdom',\n",
+			"web/index.html":                "<html lang=\"\"><title>Vite App</title>",
+			"web/src/__tests__/App.spec.ts": "sample",
+		},
+		"npx shadcn-vue@2 init": {
+			"src/assets/main.css": "@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap');\n",
+		},
+		"npx shadcn-vue@2 add": {
+			"src/components/ui/sheet/SheetContent.vue": "<span class=\"sr-only\">Close</span>",
+		},
 		"npx shadcn@4 add": {
 			"src/components/ui/sidebar.tsx": "<SheetTitle>Sidebar</SheetTitle> Toggle Sidebar, Toggle Sidebar",
 			"src/components/ui/sheet.tsx":   "another version, without the text",
@@ -133,6 +147,34 @@ func TestFullProject(t *testing.T) {
 	}
 	if s := p.read(t, "apps/api/AGENTS.md"); strings.Contains(s, "pay") {
 		t.Errorf("the ad is still in the guide:\n%s", s)
+	}
+}
+
+func TestVueProject(t *testing.T) {
+	p, err := build(t, Options{Name: "estoque-facil", Type: "management", Front: "vue", Back: "fastapi"}, tools(t, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]string{
+		"apps/web/vite.config.ts":                           "server: { port: 3000, proxy }",
+		"apps/web/tsconfig.json":                            `"@/*"`,
+		"apps/web/eslint.config.ts":                         "multi-word",
+		"apps/web/vitest.config.ts":                         "vitest-setup.ts",
+		"apps/web/index.html":                               `lang="pt-BR"><title>estoque-facil`,
+		"apps/web/src/assets/main.css":                      "fontsource",
+		"apps/web/src/router/index.ts":                      "| estoque-facil",
+		"apps/web/src/components/kit/DataTable.vue":         "generic=\"T\"",
+		"apps/web/src/components/ui/sheet/SheetContent.vue": "Fechar",
+		".dpkit.json":                                       "vue/data-table",
+		"README.md":                                         "try_files",
+		"AGENTS.md":                                         "apps/web: Vue",
+	} {
+		if got := p.read(t, file); !strings.Contains(got, want) {
+			t.Errorf("%s lacks %q:\n%s", file, want, got)
+		}
+	}
+	if p.has("apps/web/src/__tests__") || p.has("apps/web/src/components/kit/component.yaml") {
+		t.Error("files that should not be there")
 	}
 }
 

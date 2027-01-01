@@ -22,7 +22,7 @@ import (
 // labels are how each choice appears in the questions.
 var labels = map[string]string{
 	"management": "Sistema de gestão", "general": "Geral",
-	"next": "Next.js", "nest": "NestJS com PostgreSQL", "spring": "Spring Boot com PostgreSQL", "fastapi": "FastAPI com PostgreSQL", "none": "Nenhum por enquanto",
+	"next": "Next.js", "vue": "Vue", "nest": "NestJS com PostgreSQL", "spring": "Spring Boot com PostgreSQL", "fastapi": "FastAPI com PostgreSQL", "none": "Nenhum por enquanto",
 	"claude": "Claude Code", "codex": "Codex",
 }
 

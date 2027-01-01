@@ -19,7 +19,7 @@ import (
 // What a project can be made of today. The first of each list is the default.
 var (
 	Types  = []string{"management", "general"}
-	Fronts = []string{"next", "none"}
+	Fronts = []string{"next", "vue", "none"}
 	Backs  = []string{"nest", "spring", "fastapi", "none"}
 )
 
@@ -78,6 +78,9 @@ func (p *Project) Steps() []Step {
 	if p.Front == "next" {
 		steps = append(steps, Step{"Criar o front em Next.js", p.createNext})
 	}
+	if p.Front == "vue" {
+		steps = append(steps, Step{"Criar o front em Vue", p.createVue})
+	}
 	if p.Back == "nest" {
 		steps = append(steps, Step{"Criar a API em NestJS com PostgreSQL", p.createNest})
 	}
@@ -134,8 +137,8 @@ func (p *Project) addKit() error {
 		items = append(items, p.catalog.Find("skill", s)...)
 	}
 	opt := install.Options{Agents: p.Agents}
-	if p.Front == "next" {
-		items = append(items, p.catalog.Find("component", "next")...)
+	if p.Front != "none" {
+		items = append(items, p.catalog.Find("component", p.Front)...)
 		opt.Components = "apps/web/src/components/kit"
 	}
 	_, err := install.Add(p.Root, p.version, p.catalog, items, opt)
