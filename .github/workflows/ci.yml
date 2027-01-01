@@ -54,10 +54,15 @@ jobs:
       - name: Test the API and its contract
         if: runner.os == 'Linux'
         working-directory: ${{ runner.temp }}/demo/apps/api
+        env:
+          USER_PASSWORD: only for this test
+          API_PASSWORD: only for this test
         run: |
           npm run test:e2e
           docker compose up -d --wait
           npm run db:deploy
+          npm run user:create -- --name Admin --email admin@example.com --role admin
+          npm run user:create -- --name Viewer --email viewer@example.com --role viewer
           node dist/main.js &
           curl --retry 20 --retry-delay 1 --retry-connrefused --silent --fail http://localhost:3001/health
           node --test "$GITHUB_WORKSPACE/test/contract/contract.test.mjs"

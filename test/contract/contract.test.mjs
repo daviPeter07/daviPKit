@@ -1,23 +1,42 @@
 // What every backend of the kit must do, whatever the framework. Runs against
-// an API that is already up and whose database may be changed:
+// an API that is already up, whose database may be changed and that has these
+// two users, both with the password in API_PASSWORD:
 //
-//   API_URL=http://localhost:3001 node --test test/contract/contract.test.mjs
+//   admin@example.com (admin) and viewer@example.com (viewer)
+//
+//   API_PASSWORD=... node --test test/contract/contract.test.mjs
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 
 const base = process.env.API_URL ?? 'http://localhost:3001';
 const run = randomUUID().slice(0, 8); // keeps the data of each run apart
 
-async function call(method, path, body) {
+const password = process.env.API_PASSWORD;
+let admin;
+
+// Sends the session of the administrator, unless the test says otherwise.
+async function call(method, path, body, cookie = admin) {
   const response = await fetch(base + path, {
     method,
-    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(cookie && { cookie }) },
     body: typeof body === 'string' || body === undefined ? body : JSON.stringify(body),
   });
   const text = await response.text();
-  return { status: response.status, type: response.headers.get('content-type') ?? '', body: text && JSON.parse(text) };
+  return {
+    status: response.status,
+    type: response.headers.get('content-type') ?? '',
+    headers: response.headers,
+    body: text && JSON.parse(text),
+  };
 }
+
+const login = (email, secret = password) => call('POST', '/api/auth/login', { email, password: secret }, null);
+const cookieOf = (response) => response.headers.getSetCookie()[0].split(';')[0];
+
+before(async () => {
+  admin = cookieOf(await login('admin@example.com'));
+});
 
 const create = (name, price = '10.50') => call('POST', '/api/products', { name: `${name} ${run}`, price });
 const list = (query) => call('GET', `/api/products?${new URLSearchParams(query)}`);
@@ -37,7 +56,80 @@ function assertInvalid(response, ...fields) {
 }
 
 test('health is public and outside /api', async () => {
-  assert.equal((await call('GET', '/health')).status, 200);
+  assert.equal((await call('GET', '/health', undefined, null)).status, 200);
+});
+
+test('login answers the profile and a cookie that scripts and other sites cannot use', async () => {
+  const response = await login('  Admin@Example.com ');
+  assert.equal(response.status, 200);
+  const { id, name, ...profile } = response.body;
+  assert.ok(id && name);
+  assert.deepEqual(
+    { ...profile, permissions: profile.permissions.sort() },
+    { email: 'admin@example.com', role: 'admin', permissions: ['products:read', 'products:write'] },
+  );
+  const cookie = response.headers.getSetCookie()[0];
+  assert.match(cookie, /^session=/);
+  assert.match(cookie, /; HttpOnly/i);
+  assert.match(cookie, /; SameSite=Lax/i);
+  assert.match(cookie, /; Path=\/(;|$)/i);
+
+  const me = await call('GET', '/api/auth/me', undefined, cookieOf(response));
+  assert.equal(me.status, 200);
+  assert.deepEqual(me.body, response.body);
+});
+
+test('a wrong password and an unknown e-mail get the same answer', async () => {
+  const wrong = await login('viewer@example.com', 'wrong password');
+  const unknown = await login(`nobody-${run}@example.com`);
+  assertProblem(wrong, 401);
+  assertProblem(unknown, 401);
+  assert.deepEqual(wrong.body, unknown.body);
+  assert.equal(wrong.headers.getSetCookie().length, 0);
+});
+
+test('login says which fields are invalid', async () => {
+  assertInvalid(await call('POST', '/api/auth/login', {}, null), 'email', 'password');
+  assertInvalid(await login('not-an-email'), 'email');
+});
+
+test('blocks an e-mail after five attempts, even at the same time', async () => {
+  const email = `attack-${run}@example.com`;
+  const all = await Promise.all(Array.from({ length: 12 }, () => login(email, 'guess')));
+  assert.equal(all.filter((r) => r.status === 401).length, 5);
+  const blocked = all.find((r) => r.status === 429);
+  assertProblem(blocked, 429);
+  assert.ok(Number(blocked.headers.get('retry-after')) > 0);
+  assert.equal((await login('admin@example.com')).status, 200);
+});
+
+test('logout ends the session on the server', async () => {
+  const cookie = cookieOf(await login('admin@example.com'));
+  assert.equal((await call('POST', '/api/auth/logout', undefined, cookie)).status, 204);
+  assertProblem(await call('GET', '/api/auth/me', undefined, cookie), 401);
+  assert.equal((await call('POST', '/api/auth/logout', undefined, null)).status, 204);
+});
+
+test('without a valid session every route answers 401', async () => {
+  const id = randomUUID();
+  for (const cookie of [null, 'session=invented', 'session=']) {
+    assertProblem(await call('GET', '/api/auth/me', undefined, cookie), 401);
+    assertProblem(await call('GET', '/api/products', undefined, cookie), 401);
+    assertProblem(await call('GET', `/api/products/${id}`, undefined, cookie), 401);
+    assertProblem(await call('POST', '/api/products', {}, cookie), 401);
+    assertProblem(await call('PATCH', `/api/products/${id}`, {}, cookie), 401);
+    assertProblem(await call('DELETE', `/api/products/${id}`, undefined, cookie), 401);
+  }
+});
+
+test('a viewer reads and does not change', async () => {
+  const viewer = cookieOf(await login('viewer@example.com'));
+  const { body: product } = await create('Protected');
+  assert.equal((await call('GET', '/api/products', undefined, viewer)).status, 200);
+  assertProblem(await call('POST', '/api/products', { name: 'x', price: '1' }, viewer), 403);
+  assertProblem(await call('PATCH', `/api/products/${product.id}`, { price: '1' }, viewer), 403);
+  assertProblem(await call('DELETE', `/api/products/${product.id}`, undefined, viewer), 403);
+  assert.deepEqual((await call('GET', `/api/products/${product.id}`)).body, product);
 });
 
 test('unknown routes answer 404 as a problem', async () => {
