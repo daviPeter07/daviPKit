@@ -93,6 +93,8 @@ export class ProductsController {
 
 `products.module.ts` declares the controller and the service.
 
+In a project created with `dp new`, each route also says who may use it, such as `@Allow('products:read')`. Add the permissions of the new module to `src/modules/auth/permissions.ts` and give them to the roles.
+
 ## Duplicates
 
 Prisma throws the code `P2002` when a `UNIQUE` is broken:

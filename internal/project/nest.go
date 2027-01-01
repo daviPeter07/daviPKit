@@ -17,9 +17,9 @@ func (p *Project) createNest() error {
 	err = p.commands(api,
 		[]string{"npm", "uninstall", "@nestjs/observe", "@nestjs/mau"},
 		[]string{"npm", "pkg", "delete", "scripts.deploy"},
-		[]string{"npm", "install", "zod@4", "dotenv@18", "@prisma/client@7", "@prisma/adapter-pg@7"},
-		[]string{"npm", "install", "-D", "prisma@7", "@testcontainers/postgresql@12"},
-		[]string{"npm", "pkg", "set", "scripts.db:migrate=prisma migrate dev", "scripts.db:deploy=prisma migrate deploy", "scripts.postinstall=prisma generate"},
+		[]string{"npm", "install", "zod@4", "dotenv@18", "@prisma/client@7", "@prisma/adapter-pg@7", "@node-rs/argon2@2", "cookie-parser@1"},
+		[]string{"npm", "install", "-D", "prisma@7", "@testcontainers/postgresql@12", "tsx@4", "@types/cookie-parser@1"},
+		[]string{"npm", "pkg", "set", "scripts.db:migrate=prisma migrate dev", "scripts.db:deploy=prisma migrate deploy", "scripts.user:create=tsx src/create-user.ts", "scripts.postinstall=prisma generate"},
 	)
 	if err != nil {
 		return err

@@ -5,6 +5,7 @@ import { z } from 'zod';
 z.config(z.locales.ptBR());
 
 const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().default(3001),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
 });
