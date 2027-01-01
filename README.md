@@ -91,10 +91,7 @@ As skills atendem Next.js, Vue e Angular no front, e NestJS, Spring Boot e FastA
 
 ## Contribuir
 
-1. Faça um fork e crie uma branch.
-2. Mude o que quiser. O conteúdo do kit fica em `kit/`, e quase nunca é preciso mexer no código Go.
-3. Rode `go test ./...` e teste com `go run ./cmd/dp list`. Aqui sim precisa do Go.
-4. Abra um pull request.
+Erros, ideias e pull requests são bem-vindos. Comece pelo [CONTRIBUTING.md](CONTRIBUTING.md): quase tudo se muda em `kit/`, sem mexer no código Go.
 
 ## Licença
 
