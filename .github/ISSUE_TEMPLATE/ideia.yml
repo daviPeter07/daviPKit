@@ -1,0 +1,21 @@
+name: Ideia
+description: Um recurso, uma stack, uma rule ou uma skill
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: O que você quer fazer e não consegue
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Como você imagina
+      description: Pode ser só um esboço.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Quer fazer?
+      options:
+        - label: Posso mandar um pull request
