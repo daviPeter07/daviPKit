@@ -36,6 +36,8 @@ Rules for every table:
 `compose.yaml`, in the folder of the backend:
 
 ```yaml
+name: my-project   # the name of this project: without it, two projects with the same folder name share one database
+
 services:
   postgres:
     image: postgres:18-alpine
