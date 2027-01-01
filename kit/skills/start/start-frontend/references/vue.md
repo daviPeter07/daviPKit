@@ -59,7 +59,7 @@ The proxy exists only in development. In production, the server that delivers th
 
 - Use `<script setup lang="ts">` and the Composition API.
 - Load each route with `() => import(...)`.
-- Page, filters and order of a list live in the URL (`route.query`).
+- Page, filters and order of a list live in the URL (`route.query`). TanStack Query keeps the pages that were already seen.
 - Add Pinia only when state is really shared between modules.
 - Delete the demo: `HelloWorld.vue`, `TheWelcome.vue`, `WelcomeItem.vue`, the `icons` folder, their test and the views that use them.
 

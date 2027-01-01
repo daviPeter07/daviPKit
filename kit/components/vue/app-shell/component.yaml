@@ -1,0 +1,3 @@
+description: Layout with a side menu that works on a phone.
+shadcn: [sidebar]
+npm: [vue-router]

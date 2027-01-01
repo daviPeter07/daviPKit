@@ -3,8 +3,6 @@ package project
 import (
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 )
 
 // The major version of each tool is fixed because the files of the kit go on
@@ -18,7 +16,7 @@ func (p *Project) createNext() error {
 	}
 	err = p.commands(web,
 		[]string{"npx", "shadcn@4", "init", "-d", "-y"},
-		append(append([]string{"npx", "shadcn@4", "add"}, p.shadcn()...), "-y"),
+		append(append([]string{"npx", "shadcn@4", "add"}, p.baseComponents("next")...), "-y"),
 		// @types/node goes up together, or npm refuses to install Vitest.
 		[]string{"npm", "install", "-D", "@types/node@22", "vitest@5", "jsdom@31", "@testing-library/react@16", "@testing-library/jest-dom@8"},
 		[]string{"npm", "install", "server-only@0", "zod@4", "nuqs@2", "@tanstack/react-query@5"},
@@ -54,51 +52,10 @@ func (p *Project) createNext() error {
 	if err := remove(web, "src/app/page.tsx", "public/file.svg", "public/globe.svg", "public/next.svg", "public/vercel.svg", "public/window.svg", "README.md"); err != nil {
 		return err
 	}
-	if err := translate(filepath.Join(web, "src", "components", "ui"), map[string]string{
-		"Toggle Sidebar":               "Abrir ou fechar o menu",
-		">Sidebar</SheetTitle>":        ">Menu</SheetTitle>",
-		"Displays the mobile sidebar.": "Páginas do sistema.",
-		`sr-only">Close<`:              `sr-only">Fechar<`,
-	}); err != nil {
+	if err := translate(filepath.Join(web, "src", "components", "ui")); err != nil {
 		return err
 	}
 	return p.copyArchitecture("next", web)
-}
-
-// translate changes the texts that shadcn writes in English, which screen
-// readers say. A text that is not there anymore is not an error.
-func translate(dir string, texts map[string]string) error {
-	files, err := filepath.Glob(filepath.Join(dir, "*.tsx"))
-	if err != nil {
-		return err
-	}
-	for _, f := range files {
-		content, err := os.ReadFile(f)
-		if err != nil {
-			return err
-		}
-		changed := string(content)
-		for from, to := range texts {
-			changed = strings.ReplaceAll(changed, from, to)
-		}
-		if changed == string(content) {
-			continue
-		}
-		if err := os.WriteFile(f, []byte(changed), 0o644); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// shadcn returns every component of the base that the project uses.
-func (p *Project) shadcn() []string {
-	names := []string{"badge"}
-	for _, it := range p.catalog.Find("component", "next") {
-		names = append(names, it.Shadcn...)
-	}
-	slices.Sort(names)
-	return slices.Compact(names)
 }
 
 func appendFile(path, text string) error {

@@ -21,7 +21,7 @@ func (p *Project) Next() [][]string {
 	if p.Back == "fastapi" {
 		terminals = append(terminals, []string{"cd " + p.Name + "/apps/api", "docker compose up -d --wait", "uv run alembic upgrade head", "uv run create-user", "uv run fastapi dev --port 3001"})
 	}
-	if p.Front == "next" {
+	if p.Front != "none" {
 		terminals = append(terminals, []string{"cd " + p.Name + "/apps/web", "npm run dev"})
 	}
 	return terminals
@@ -35,8 +35,8 @@ func (p *Project) readme() string {
 		return b.String()
 	}
 	b.WriteString("| Pasta | O que é | Endereço |\n| --- | --- | --- |\n")
-	if p.Front == "next" {
-		b.WriteString("| `apps/web` | Front em Next.js | http://localhost:3000 |\n")
+	if p.Front != "none" {
+		b.WriteString("| `apps/web` | Front em " + map[string]string{"next": "Next.js", "vue": "Vue"}[p.Front] + " | http://localhost:3000 |\n")
 	}
 	if p.Back == "nest" {
 		b.WriteString("| `apps/api` | API em NestJS, com Prisma e PostgreSQL | http://localhost:3001 |\n")
@@ -58,7 +58,7 @@ func (p *Project) readme() string {
 	} else {
 		b.WriteString("Precisa do Node.js 22.18 ou mais novo. Na primeira vez depois de clonar, rode `npm install` em `apps/web`. A API é esperada em `API_URL`.\n\n")
 	}
-	if p.Front == "next" {
+	if p.Front != "none" {
 		b.WriteString("Front:\n\n```sh\ncd apps/web\nnpm run dev\n```\n\n")
 	}
 	b.WriteString("## Testar\n\n```sh\n")
@@ -71,24 +71,24 @@ func (p *Project) readme() string {
 	if p.Back == "fastapi" {
 		b.WriteString("cd apps/api && uv run pytest   # usa um banco descartável no Docker\n")
 	}
-	if p.Front == "next" {
+	if p.Front != "none" {
 		b.WriteString("cd apps/web && npm test\n")
 	}
 	b.WriteString("```\n")
 	if p.Back == "nest" {
 		b.WriteString("\n## Mudar o banco\n\nEdite `apps/api/prisma/schema.prisma` e rode:\n\n```sh\nnpm run db:migrate -- --name o_que_mudou\n```\n")
 		b.WriteString(usersGuide("npm run user:create", "apps/api/src/modules/auth/permissions.ts"))
-		b.WriteString("- Use HTTPS e rode a API com `NODE_ENV=production`: assim o cookie da sessão só trafega por HTTPS.\n" + onlyTheFront)
+		b.WriteString("- Use HTTPS e rode a API com `NODE_ENV=production`: assim o cookie da sessão só trafega por HTTPS.\n" + p.publishFront())
 	}
 	if p.Back == "spring" {
 		b.WriteString("\n## Mudar o banco\n\nCrie em `apps/api/src/main/resources/db/migration` um arquivo com o próximo número, como `V3__o_que_mudou.sql`, e ajuste a entidade. A API aplica o arquivo quando inicia. Nunca mude um que já foi aplicado.\n")
 		b.WriteString(usersGuide("./mvnw -q spring-boot:run -P create-user", "apps/api/src/main/java/com/"+javaPackage(p.Name)+"/auth/Role.java"))
-		b.WriteString("- `./mvnw package` gera `target/api-0.0.1-SNAPSHOT.jar`, que roda com `java -jar`. Ele precisa de `DATABASE_URL` (como `jdbc:postgresql://servidor:5432/banco`), `DATABASE_USER` e `DATABASE_PASSWORD`.\n- Para criar o primeiro usuário no servidor: `java -jar api.jar --spring.profiles.active=create-user`.\n- Use HTTPS: fora do desenvolvimento, o cookie da sessão só trafega por ele.\n" + onlyTheFront)
+		b.WriteString("- `./mvnw package` gera `target/api-0.0.1-SNAPSHOT.jar`, que roda com `java -jar`. Ele precisa de `DATABASE_URL` (como `jdbc:postgresql://servidor:5432/banco`), `DATABASE_USER` e `DATABASE_PASSWORD`.\n- Para criar o primeiro usuário no servidor: `java -jar api.jar --spring.profiles.active=create-user`.\n- Use HTTPS: fora do desenvolvimento, o cookie da sessão só trafega por ele.\n" + p.publishFront())
 	}
 	if p.Back == "fastapi" {
 		b.WriteString("\n## Mudar o banco\n\nEdite o `models.py` do módulo e rode, em `apps/api`:\n\n```sh\nuv run alembic revision --autogenerate -m \"o que mudou\"\nuv run alembic upgrade head\n```\n\nLeia o arquivo criado em `migrations/versions` antes de aplicar. Um módulo novo precisa ser importado em `migrations/env.py`.\n")
 		b.WriteString(usersGuide("uv run create-user", "apps/api/src/app/auth/permissions.py"))
-		b.WriteString("- Instale com `uv sync --no-dev` e rode com `uv run --no-dev fastapi run --port 3001`. A API precisa de `DATABASE_URL`, como `postgresql+psycopg://usuario:senha@servidor:5432/banco`.\n- Use HTTPS e não defina `DEVELOPMENT`: sem ela, o cookie da sessão só trafega por HTTPS e a página `/docs` não existe.\n- A cada versão nova, rode `uv run --no-dev alembic upgrade head` antes de iniciar a API.\n" + onlyTheFront)
+		b.WriteString("- Instale com `uv sync --no-dev` e rode com `uv run --no-dev fastapi run --port 3001`. A API precisa de `DATABASE_URL`, como `postgresql+psycopg://usuario:senha@servidor:5432/banco`.\n- Use HTTPS e não defina `DEVELOPMENT`: sem ela, o cookie da sessão só trafega por HTTPS e a página `/docs` não existe.\n- A cada versão nova, rode `uv run --no-dev alembic upgrade head` antes de iniciar a API.\n" + p.publishFront())
 	}
 	return b.String()
 }
@@ -101,7 +101,13 @@ func (p *Project) frontNeeds() string {
 	return "O front precisa do Node.js 22.18 ou mais novo e, na primeira vez depois de clonar, de um `npm install` em `apps/web`. "
 }
 
-const onlyTheFront = "- Só o front precisa ficar aberto para a internet. Ele repassa `/api` para a API, no endereço de `API_URL`.\n"
+// publishFront says how the browser reaches the front and the API in production.
+func (p *Project) publishFront() string {
+	if p.Front != "vue" {
+		return "- Só o front precisa ficar aberto para a internet. Ele repassa `/api` para a API, no endereço de `API_URL`.\n"
+	}
+	return "- `npm run build`, em `apps/web`, gera a pasta `dist`. O servidor que a entrega precisa repassar `/api` para a API e abrir o `index.html` nos endereços que não são arquivos. No nginx:\n\n  ```nginx\n  root /caminho/de/dist;\n  location /api/ { proxy_pass http://localhost:3001; }\n  location /assets/ { expires 1y; }\n  location / { try_files $uri /index.html; add_header Cache-Control no-cache; }\n  ```\n"
+}
 
 // usersGuide ends at the start of the section about production.
 func usersGuide(command, permissions string) string {
@@ -126,6 +132,19 @@ func (p *Project) agentsGuide() string {
 - Server Components read with ` + "`apiGet`" + `. The browser reads with ` + "`getJson`" + ` and sends with ` + "`send`" + `, to ` + "`/api/...`" + ` on its own origin.
 - Lists: nuqs keeps page, size, search and filters in the URL, and React Query keeps what came from the API. The server loads the first page (` + "`product-list.tsx`" + `) and the browser the next ones (` + "`product-table.tsx`" + `). Each module has its queries in one file, such as ` + "`product-queries.ts`" + `, and invalidates them after a change.
 - Pages that need a login go in ` + "`src/app/(app)`" + `. Hide what the user cannot do with ` + "`can('permission')`" + `. The API refuses it anyway.
+- Check: ` + "`npm run lint && npm test && npm run build`" + `
+
+`)
+	}
+	if p.Front == "vue" {
+		b.WriteString(`## apps/web: Vue
+
+- One folder per domain in ` + "`src/modules`" + `, with its pages and its ` + "`routes.ts`" + `, which ` + "`src/router/index.ts`" + ` includes. What two or more domains use goes to ` + "`src/shared`" + `. ` + "`src/components/ui`" + ` comes from shadcn-vue.
+- ` + "`src/components/kit`" + ` has the pieces of every screen: ` + "`DataTable`" + ` and ` + "`ListToolbar`" + `, ` + "`RecordForm`" + ` with ` + "`FormField`" + ` and ` + "`SelectField`" + `, ` + "`ConfirmDelete`" + `, ` + "`AppShell`" + ` and the loading, empty and error states. Use them before writing another one.
+- Read with ` + "`getJson`" + ` inside a query of TanStack Query, and send with ` + "`send`" + `, to ` + "`/api/...`" + ` on its own origin. Each module has its queries in one file, such as ` + "`product-queries.ts`" + `, and invalidates them after a change.
+- Lists keep page, size, search and filters in the URL, with ` + "`useListQuery`" + `.
+- Every page needs a login, unless its route has ` + "`meta: { public: true }`" + `. ` + "`meta: { permission: 'products:write' }`" + ` hides a page, and ` + "`can('products:write')`" + ` hides a part of it. The API refuses it anyway.
+- ` + "`<script setup lang=\"ts\">`" + ` and the Composition API. Tests are ` + "`*.spec.ts`" + `, next to what they test.
 - Check: ` + "`npm run lint && npm test && npm run build`" + `
 
 `)
