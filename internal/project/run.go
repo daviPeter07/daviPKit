@@ -46,7 +46,7 @@ func (e *CommandError) Unwrap() error { return e.Err }
 var nodeVersion = regexp.MustCompile(`v(\d+)\.(\d+)`)
 
 // CheckTools confirms, before anything is written, that what the project needs
-// is installed. Docker is only a warning: the project is created without it.
+// is installed. Docker and Java are only warnings: the project is created without them.
 func (p *Project) CheckTools() (warning string, err error) {
 	if _, err := p.run(".", "git", "--version"); err != nil {
 		return "", errors.New("o Git não está instalado: https://git-scm.com/downloads")
@@ -54,6 +54,22 @@ func (p *Project) CheckTools() (warning string, err error) {
 	if p.Front == "none" && p.Back == "none" {
 		return "", nil
 	}
+	var warnings []string
+	if p.Back == "spring" {
+		if out, err := p.run(".", "java", "-version"); err != nil || javaMajor(out) < 21 {
+			warnings = append(warnings, "O Java 21 ou mais novo não está instalado. O projeto será criado, mas a API só roda com ele: https://adoptium.net")
+		}
+	}
+	if p.Back != "none" {
+		if _, err := p.run(".", "docker", "--version"); err != nil {
+			warnings = append(warnings, "O Docker não está instalado. O projeto será criado, mas o banco só sobe com ele: https://www.docker.com/get-started")
+		}
+	}
+	warning = strings.Join(warnings, "\n\nAviso: ")
+	if p.Front == "none" && p.Back != "nest" {
+		return warning, nil
+	}
+
 	out, err := p.run(".", "node", "--version")
 	v := nodeVersion.FindStringSubmatch(out)
 	if err != nil || v == nil {
@@ -64,10 +80,15 @@ func (p *Project) CheckTools() (warning string, err error) {
 	if major < 22 || major == 22 && minor < 18 {
 		return "", fmt.Errorf("o Node.js instalado é o %s, e o projeto precisa do 22.18 ou mais novo: https://nodejs.org", v[0])
 	}
-	if p.Back != "none" {
-		if _, err := p.run(".", "docker", "--version"); err != nil {
-			warning = "O Docker não está instalado. O projeto será criado, mas o banco só sobe com ele: https://www.docker.com/get-started"
-		}
-	}
 	return warning, nil
+}
+
+var javaVersion = regexp.MustCompile(`version "(\d+)`)
+
+func javaMajor(out string) int {
+	if v := javaVersion.FindStringSubmatch(out); v != nil {
+		major, _ := strconv.Atoi(v[1])
+		return major
+	}
+	return 0
 }
