@@ -3,6 +3,7 @@ package install
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -34,7 +35,7 @@ func FindFront(root string) (Front, error) {
 		if err != nil || data == nil {
 			continue
 		}
-		var pkg struct{ Dependencies map[string]string }
+		var pkg struct{ Dependencies, DevDependencies map[string]string }
 		if err := json.Unmarshal(data, &pkg); err != nil {
 			return Front{}, fmt.Errorf("%s/package.json está inválido: %w", dir, err)
 		}
@@ -42,6 +43,7 @@ func FindFront(root string) (Front, error) {
 			if _, ok := pkg.Dependencies[f.pkg]; !ok {
 				continue
 			}
+			maps.Copy(pkg.Dependencies, pkg.DevDependencies)
 			front := Front{Name: f.name, Dir: dir, deps: pkg.Dependencies}
 			if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(dir), "src")); err == nil && info.IsDir() {
 				front.src = "src"
@@ -64,7 +66,12 @@ func FindFront(root string) (Front, error) {
 }
 
 // Components is the folder of the components of the kit.
-func (f Front) Components() string { return path.Join(f.Dir, f.src, "components", "kit") }
+func (f Front) Components() string {
+	if f.Name == "angular" {
+		return path.Join(f.Dir, "src", "app", "components", "kit")
+	}
+	return path.Join(f.Dir, f.src, "components", "kit")
+}
 
 // MissingPackages returns the packages, among names such as zod@4, that the app does not have yet.
 func (f Front) MissingPackages(names []string) []string {
@@ -79,11 +86,38 @@ func (f Front) MissingPackages(names []string) []string {
 
 // MissingBase returns the components of the base, among names, that the app does not have yet.
 func (f Front) MissingBase(root string, names []string) []string {
+	ui := path.Join(f.Dir, f.src, "components", "ui")
+	if f.Name == "angular" {
+		ui = path.Join(f.Dir, "libs", "ui")
+	}
 	return slices.DeleteFunc(slices.Clone(names), func(name string) bool {
 		if f.Name == "next" { // a file there, a folder in the others
 			name += ".tsx"
 		}
-		_, err := os.Stat(filepath.Join(root, filepath.FromSlash(path.Join(f.Dir, f.src, "components", "ui", name))))
+		_, err := os.Stat(filepath.Join(root, filepath.FromSlash(path.Join(ui, name))))
 		return err == nil
 	})
+}
+
+// SpartanConfig is where the generator of spartan, the shadcn of Angular, reads
+// what it would otherwise stop to ask.
+const SpartanConfig = `{
+  "componentsPath": "libs/ui",
+  "importAlias": "@spartan-ng/helm",
+  "style": "nova"
+}
+`
+
+// ConfigureSpartan writes that file in an Angular app that does not have it.
+func ConfigureSpartan(front Front, res *Result) error {
+	file := path.Join(front.Dir, "components.json")
+	full := filepath.Join(res.Root, filepath.FromSlash(file))
+	if _, err := os.Stat(full); front.Name != "angular" || err == nil {
+		return nil
+	}
+	res.Files = append(res.Files, File{Path: file, Action: Created})
+	if res.DryRun {
+		return nil
+	}
+	return os.WriteFile(full, []byte(SpartanConfig), 0o644)
 }

@@ -118,7 +118,7 @@ func TestErrorsAreInPortuguese(t *testing.T) {
 		"opção inválida":               {"list", "--nope"},
 		`o agente "cursor" não existe`: {"add", "skill", "start", "--agents", "cursor", "--dir", root},
 		"use um nome com letras":       {"new", "Estoque Fácil", "--yes"},
-		"--front angular não existe":   {"new", "x", "--front", "angular"},
+		"--front svelte não existe":    {"new", "x", "--front", "svelte"},
 		"informe um nome só":           {"new", "estoque", "facil"},
 		"faltam escolhas":              {"new", "x", "--json"},
 		"informe o nome do projeto":    {"new", "--yes"},

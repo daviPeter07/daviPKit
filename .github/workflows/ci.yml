@@ -164,3 +164,26 @@ jobs:
       - name: Check the frontend
         working-directory: ${{ runner.temp }}/demo/apps/web
         run: npm run lint && npm test && npm run build
+
+  # The frontend in Angular. Its API is the same of the other jobs.
+  angular:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: go run ./cmd/dp new demo --yes --front angular --back none --dir "$RUNNER_TEMP"
+      - name: Check the frontend
+        working-directory: ${{ runner.temp }}/demo/apps/web
+        run: npm run lint && npm test && npm run build

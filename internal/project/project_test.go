@@ -37,6 +37,20 @@ func tools(t *testing.T, override map[string]func(dir string) (string, error)) R
 		"npx shadcn-vue@2 add": {
 			"src/components/ui/sheet/SheetContent.vue": "<span class=\"sr-only\">Close</span>",
 		},
+		"npx @angular/cli@22 new web": {
+			"apps/web/angular.json":        "\"builder\": \"@angular/build:dev-server\",\n\"builder\": \"@angular/build:unit-test\"\n\"maximumWarning\": \"500kB\"",
+			"apps/web/tsconfig.json":       "\"paths\": {\n}",
+			"apps/web/.gitignore":          "/.angular/cache\n",
+			"apps/web/src/index.html":      "<html lang=\"en\"><title>Web</title>",
+			"apps/web/src/app/app.html":    "sample",
+			"apps/web/src/app/app.spec.ts": "sample",
+		},
+		"npx ng g @spartan-ng/cli:init": {
+			"src/styles.css": "@import '@spartan-ng/brain/hlm-tailwind-preset.css';\n-apple-system, BlinkMacSystemFont",
+		},
+		"npx ng g @spartan-ng/cli:ui sidebar": {
+			"libs/ui/sheet/src/lib/hlm-sheet-content.ts": "closeLabel = input<string>('Close');",
+		},
 		"npx shadcn@4 add": {
 			"src/components/ui/sidebar.tsx": "<SheetTitle>Sidebar</SheetTitle> Toggle Sidebar, Toggle Sidebar",
 			"src/components/ui/sheet.tsx":   "another version, without the text",
@@ -178,6 +192,34 @@ func TestVueProject(t *testing.T) {
 	}
 }
 
+func TestAngularProject(t *testing.T) {
+	p, err := build(t, Options{Name: "estoque-facil", Type: "management", Front: "angular", Back: "spring"}, tools(t, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]string{
+		"apps/web/angular.json":                               `"proxyConfig": "proxy.conf.mjs"`,
+		"apps/web/components.json":                            "nova",
+		"apps/web/tsconfig.json":                              `"@/*"`,
+		"apps/web/.gitignore":                                 "/.nx",
+		"apps/web/src/index.html":                             `lang="pt-BR"><title>estoque-facil`,
+		"apps/web/src/styles.css":                             "'Geist Variable', -apple-system",
+		"apps/web/src/app/app.config.ts":                      "| estoque-facil",
+		"apps/web/src/app/components/kit/data-table.ts":       "class DataTable<T>",
+		"apps/web/libs/ui/sheet/src/lib/hlm-sheet-content.ts": "Fechar",
+		".dpkit.json":                                         "angular/data-table",
+		"README.md":                                           "dist/web/browser",
+		"AGENTS.md":                                           "apps/web: Angular",
+	} {
+		if got := p.read(t, file); !strings.Contains(got, want) {
+			t.Errorf("%s lacks %q:\n%s", file, want, got)
+		}
+	}
+	if p.has("apps/web/src/app/app.html") || p.has("apps/web/src/components") {
+		t.Error("files that should not be there")
+	}
+}
+
 func TestSpringProject(t *testing.T) {
 	p, err := build(t, Options{Name: "estoque-facil", Type: "general", Front: "none", Back: "spring"}, tools(t, nil))
 	if err != nil {
@@ -306,6 +348,7 @@ func TestCheckTools(t *testing.T) {
 	full := Options{Name: "x", Front: "next", Back: "nest"}
 	spring := Options{Name: "x", Front: "none", Back: "spring"}
 	python := Options{Name: "x", Front: "none", Back: "fastapi"}
+	angular := Options{Name: "x", Front: "angular", Back: "nest"}
 	for name, c := range map[string]struct {
 		opt      Options
 		override map[string]func(string) (string, error)
@@ -316,6 +359,9 @@ func TestCheckTools(t *testing.T) {
 		"old node":         {opt: full, override: map[string]func(string) (string, error){"node": says("v20.11.1")}, err: "v20.11"},
 		"node just below":  {opt: full, override: map[string]func(string) (string, error){"node": says("v22.17.9")}, err: "22.18"},
 		"newer node":       {opt: full, override: map[string]func(string) (string, error){"node": says("v26.0.0")}},
+		"angular, old 22":  {opt: angular, override: map[string]func(string) (string, error){"node": says("v22.22.2")}, err: "24.15"},
+		"angular, old 24":  {opt: angular, override: map[string]func(string) (string, error){"node": says("v24.14.1")}, err: "24.15"},
+		"angular":          {opt: angular, override: map[string]func(string) (string, error){"node": says("v24.15.0")}},
 		"no node":          {opt: full, override: map[string]func(string) (string, error){"node": missing}, err: "Node.js"},
 		"no git":           {opt: full, override: map[string]func(string) (string, error){"git": missing}, err: "Git"},
 		"no docker":        {opt: full, override: map[string]func(string) (string, error){"docker": missing}, warning: true},

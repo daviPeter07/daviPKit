@@ -1,0 +1,3 @@
+description: Form to create and edit a record, validated with Zod.
+shadcn: [button, input, label, native-select]
+npm: ['@angular/forms', zod@4]

@@ -36,7 +36,7 @@ func (p *Project) readme() string {
 	}
 	b.WriteString("| Pasta | O que é | Endereço |\n| --- | --- | --- |\n")
 	if p.Front != "none" {
-		b.WriteString("| `apps/web` | Front em " + map[string]string{"next": "Next.js", "vue": "Vue"}[p.Front] + " | http://localhost:3000 |\n")
+		b.WriteString("| `apps/web` | Front em " + map[string]string{"next": "Next.js", "vue": "Vue", "angular": "Angular"}[p.Front] + " | http://localhost:3000 |\n")
 	}
 	if p.Back == "nest" {
 		b.WriteString("| `apps/api` | API em NestJS, com Prisma e PostgreSQL | http://localhost:3001 |\n")
@@ -49,14 +49,14 @@ func (p *Project) readme() string {
 	}
 	b.WriteString("\n## Rodar\n\n")
 	if p.Back == "nest" {
-		b.WriteString("Precisa do Node.js 22.18 ou mais novo e do Docker. Na primeira vez depois de clonar, rode `npm install` em cada pasta e copie `apps/api/.env.example` para `apps/api/.env`.\n\nAPI:\n\n```sh\ncd apps/api\ndocker compose up -d --wait   # banco\nnpm run db:deploy             # cria as tabelas\nnpm run user:create           # só na primeira vez: cria o administrador\nnpm run start:dev\n```\n\n")
+		b.WriteString("Precisa do Node.js " + p.nodeNeeded() + " e do Docker. Na primeira vez depois de clonar, rode `npm install` em cada pasta e copie `apps/api/.env.example` para `apps/api/.env`.\n\nAPI:\n\n```sh\ncd apps/api\ndocker compose up -d --wait   # banco\nnpm run db:deploy             # cria as tabelas\nnpm run user:create           # só na primeira vez: cria o administrador\nnpm run start:dev\n```\n\n")
 	} else if p.Back == "spring" {
 		b.WriteString("Precisa do Java 21 ou mais novo e do Docker. " + p.frontNeeds())
 		b.WriteString("O banco sobe sozinho, e as tabelas são criadas quando a API inicia.\n\nAPI:\n\n```sh\ncd apps/api\n./mvnw -q spring-boot:run -P create-user   # só na primeira vez: cria o administrador\n./mvnw spring-boot:run\n```\n\nNo Windows, use `.\\mvnw.cmd` no lugar de `./mvnw`.\n\n")
 	} else if p.Back == "fastapi" {
 		b.WriteString("Precisa do [uv](https://docs.astral.sh/uv) e do Docker. O uv instala o Python sozinho. " + p.frontNeeds() + "Depois de clonar, copie também `apps/api/.env.example` para `apps/api/.env`.\n\nAPI:\n\n```sh\ncd apps/api\ndocker compose up -d --wait      # banco\nuv run alembic upgrade head      # cria as tabelas\nuv run create-user               # só na primeira vez: cria o administrador\nuv run fastapi dev --port 3001   # documentação em http://localhost:3001/docs\n```\n\n")
 	} else {
-		b.WriteString("Precisa do Node.js 22.18 ou mais novo. Na primeira vez depois de clonar, rode `npm install` em `apps/web`. A API é esperada em `API_URL`.\n\n")
+		b.WriteString("Precisa do Node.js " + p.nodeNeeded() + ". Na primeira vez depois de clonar, rode `npm install` em `apps/web`. A API é esperada em `API_URL`.\n\n")
 	}
 	if p.Front != "none" {
 		b.WriteString("Front:\n\n```sh\ncd apps/web\nnpm run dev\n```\n\n")
@@ -98,15 +98,20 @@ func (p *Project) frontNeeds() string {
 	if p.Front == "none" {
 		return ""
 	}
-	return "O front precisa do Node.js 22.18 ou mais novo e, na primeira vez depois de clonar, de um `npm install` em `apps/web`. "
+	return "O front precisa do Node.js " + p.nodeNeeded() + " e, na primeira vez depois de clonar, de um `npm install` em `apps/web`. "
 }
 
 // publishFront says how the browser reaches the front and the API in production.
 func (p *Project) publishFront() string {
-	if p.Front != "vue" {
+	if p.Front == "next" || p.Front == "none" {
 		return "- Só o front precisa ficar aberto para a internet. Ele repassa `/api` para a API, no endereço de `API_URL`.\n"
 	}
-	return "- `npm run build`, em `apps/web`, gera a pasta `dist`. O servidor que a entrega precisa repassar `/api` para a API e abrir o `index.html` nos endereços que não são arquivos. No nginx:\n\n  ```nginx\n  root /caminho/de/dist;\n  location /api/ { proxy_pass http://localhost:3001; }\n  location /assets/ { expires 1y; }\n  location / { try_files $uri /index.html; add_header Cache-Control no-cache; }\n  ```\n"
+	dist, files := "dist", "/assets/"
+	if p.Front == "angular" {
+		// The name of each of these files changes with its content.
+		dist, files = "dist/web/browser", `~ \.(js|css|woff2)$`
+	}
+	return "- `npm run build`, em `apps/web`, gera a pasta `" + dist + "`. O servidor que a entrega precisa repassar `/api` para a API e abrir o `index.html` nos endereços que não são arquivos. No nginx:\n\n  ```nginx\n  root /caminho/de/" + dist + ";\n  location ^~ /api/ { proxy_pass http://localhost:3001; }\n  location " + files + " { expires 1y; }\n  location / { try_files $uri /index.html; add_header Cache-Control no-cache; }\n  ```\n"
 }
 
 // usersGuide ends at the start of the section about production.
@@ -145,6 +150,21 @@ func (p *Project) agentsGuide() string {
 - Lists keep page, size, search and filters in the URL, with ` + "`useListQuery`" + `.
 - Every page needs a login, unless its route has ` + "`meta: { public: true }`" + `. ` + "`meta: { permission: 'products:write' }`" + ` hides a page, and ` + "`can('products:write')`" + ` hides a part of it. The API refuses it anyway.
 - ` + "`<script setup lang=\"ts\">`" + ` and the Composition API. Tests are ` + "`*.spec.ts`" + `, next to what they test.
+- Check: ` + "`npm run lint && npm test && npm run build`" + `
+
+`)
+	}
+	if p.Front == "angular" {
+		b.WriteString(`## apps/web: Angular
+
+- One folder per domain in ` + "`src/app/modules`" + `, with its pages and its routes (` + "`product.routes.ts`" + `), which ` + "`src/app/app.routes.ts`" + ` includes. What two or more domains use goes to ` + "`src/app/shared`" + `. ` + "`libs/ui`" + ` comes from spartan, and is imported from ` + "`@spartan-ng/helm/<component>`" + `.
+- ` + "`src/app/components/kit`" + ` has the pieces of every screen: ` + "`DataTable`" + ` and ` + "`ListToolbar`" + `, ` + "`RecordForm`" + ` with ` + "`TextField`" + ` and ` + "`SelectField`" + `, ` + "`ConfirmDelete`" + `, ` + "`AppShell`" + ` and the loading, empty and error states. Use them before writing another one.
+- Read with ` + "`Api.get`" + ` inside a query of TanStack Query, and send with ` + "`Api.send`" + `, to ` + "`/api/...`" + ` on its own origin. Each module has its queries in one service, such as ` + "`products.ts`" + `, and invalidates them after a change.
+- Lists keep page, size, search and filters in the URL, with ` + "`injectListQuery`" + `.
+- Forms are Signal Forms validated with Zod: ` + "`zodForm(model, schema)`" + `.
+- The routes inside ` + "`AppLayout`" + ` need a login. ` + "`canMatch: [allow('products:write')]`" + ` hides a page, and ` + "`can('products:write')`" + `, of ` + "`CurrentUser`" + `, hides a part of it. The API refuses it anyway.
+- Standalone components with the template in the same file, signals, ` + "`inject()`" + `, ` + "`input()`" + `, ` + "`@if`" + ` and ` + "`@for`" + `. Without NgModules, and RxJS only where Angular asks for it. Tests are ` + "`*.spec.ts`" + `, next to what they test, and replace a service with ` + "`provide`" + `, because ` + "`vi.mock`" + ` does not reach the files of the app.
+- Import Zod as ` + "`import * as z from 'zod'`" + `. With ` + "`{ z }`" + `, the build takes the whole library.
 - Check: ` + "`npm run lint && npm test && npm run build`" + `
 
 `)

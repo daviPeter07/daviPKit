@@ -19,7 +19,7 @@ func Exec(dir, name string, args ...string) (string, error) {
 	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "CI=1", "NO_COLOR=1", "npm_config_yes=true", "npm_config_audit=false",
-		"npm_config_fund=false", "npm_config_update_notifier=false")
+		"npm_config_fund=false", "npm_config_update_notifier=false", "NG_CLI_ANALYTICS=false")
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()
@@ -43,7 +43,22 @@ func (e *CommandError) Error() string {
 
 func (e *CommandError) Unwrap() error { return e.Err }
 
-var nodeVersion = regexp.MustCompile(`v(\d+)\.(\d+)`)
+var nodeVersion = regexp.MustCompile(`v(\d+)\.(\d+)\.(\d+)`)
+
+// nodeNeeded is which Node.js the project asks for. Angular refuses to run in others.
+func (p *Project) nodeNeeded() string {
+	if p.Front == "angular" {
+		return "22.22.3, 24.15 ou mais novo"
+	}
+	return "22.18 ou mais novo"
+}
+
+func (p *Project) nodeWorks(major, minor, patch int) bool {
+	if p.Front == "angular" {
+		return major == 22 && (minor > 22 || minor == 22 && patch >= 3) || major == 24 && minor >= 15 || major >= 26
+	}
+	return major > 22 || major == 22 && minor >= 18
+}
 
 // CheckTools confirms, before anything is written, that what the project needs
 // is installed. Docker and Java are only warnings: the project is created without them.
@@ -78,12 +93,13 @@ func (p *Project) CheckTools() (warning string, err error) {
 	out, err := p.run(".", "node", "--version")
 	v := nodeVersion.FindStringSubmatch(out)
 	if err != nil || v == nil {
-		return "", errors.New("o Node.js não está instalado, e o projeto precisa do 22.18 ou mais novo: https://nodejs.org")
+		return "", fmt.Errorf("o Node.js não está instalado, e o projeto precisa do %s: https://nodejs.org", p.nodeNeeded())
 	}
 	major, _ := strconv.Atoi(v[1])
 	minor, _ := strconv.Atoi(v[2])
-	if major < 22 || major == 22 && minor < 18 {
-		return "", fmt.Errorf("o Node.js instalado é o %s, e o projeto precisa do 22.18 ou mais novo: https://nodejs.org", v[0])
+	patch, _ := strconv.Atoi(v[3])
+	if !p.nodeWorks(major, minor, patch) {
+		return "", fmt.Errorf("o Node.js instalado é o %s, e o projeto precisa do %s: https://nodejs.org", v[0], p.nodeNeeded())
 	}
 	return warning, nil
 }

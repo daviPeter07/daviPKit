@@ -24,6 +24,9 @@ var englishTexts = strings.NewReplacer(
 	">Sidebar</SheetTitle>", ">Menu</SheetTitle>",
 	"Displays the mobile sidebar.", "Páginas do sistema.",
 	`sr-only">Close<`, `sr-only">Fechar<`,
+	// The same texts in spartan, which is the shadcn of Angular.
+	"input<string>('Sidebar')", "input<string>('Menu')",
+	"input<string>('Close')", "input<string>('Fechar')",
 )
 
 // translate changes these texts in the components of dir. One that is not there

@@ -56,9 +56,6 @@ func newAdd(version string) *cobra.Command {
 				if front, err = install.FindFront(root); err != nil {
 					return err
 				}
-				if len(cat.Find(typ, front.Name)) == 0 {
-					return fmt.Errorf("o kit ainda não tem componentes para %s", front.Name)
-				}
 				opt.Components = front.Components()
 			}
 			var items []catalog.Item
@@ -84,11 +81,18 @@ func newAdd(version string) *cobra.Command {
 			}
 			next, notes := []string{}, []string{}
 			if typ == "component" {
+				if err := install.ConfigureSpartan(front, &res); err != nil {
+					return err
+				}
 				next = missing(root, front, items)
 				for _, it := range items {
 					if it.Note != "" {
 						notes = append(notes, it.Note)
 					}
+				}
+				// Angular builds every test together: one that does not build stops them all.
+				if front.Name == "angular" && len(front.MissingPackages([]string{"@testing-library/dom", "@testing-library/jest-dom"})) > 0 {
+					notes = append(notes, "Os testes do kit (*.spec.ts) usam @testing-library/dom e @testing-library/jest-dom, com import '@testing-library/jest-dom/vitest' em um arquivo de setupFiles do angular.json. Sem isso, apague esses testes, porque eles impedem os outros de rodar.")
 				}
 			}
 			if asJSON {
@@ -169,8 +173,26 @@ func printResult(w io.Writer, res install.Result) {
 	}
 }
 
-// shadcn is the tool that installs the components of the base in each front.
-var shadcn = map[string]string{"next": "shadcn@4", "vue": "shadcn-vue@2"}
+// baseCommands installs the components of the base, which each front has in its own tool.
+func baseCommands(front install.Front, names []string) []string {
+	switch front.Name {
+	case "next":
+		return []string{"npx shadcn@4 add " + strings.Join(names, " ")}
+	case "vue":
+		return []string{"npx shadcn-vue@2 add " + strings.Join(names, " ")}
+	}
+	var commands []string
+	if len(front.MissingPackages([]string{"@spartan-ng/cli"})) > 0 {
+		commands = append(commands, "npm install -D @spartan-ng/cli@1")
+	}
+	if len(front.MissingPackages([]string{"@spartan-ng/brain"})) > 0 {
+		commands = append(commands, "npx ng g @spartan-ng/cli:init --theme=neutral --defaults")
+	}
+	for _, n := range names { // it takes one at a time
+		commands = append(commands, "npx ng g @spartan-ng/cli:ui "+n+" --defaults")
+	}
+	return commands
+}
 
 // missing returns the commands that install what the components use and the app
 // does not have. dp does not run them: they download code from elsewhere.
@@ -186,7 +208,7 @@ func missing(root string, front install.Front, items []catalog.Item) []string {
 	}
 	slices.Sort(base)
 	if base = front.MissingBase(root, slices.Compact(base)); len(base) > 0 {
-		commands = append(commands, "npx "+shadcn[front.Name]+" add "+strings.Join(base, " "))
+		commands = append(commands, baseCommands(front, base)...)
 	}
 	slices.Sort(packages)
 	if packages = front.MissingPackages(slices.Compact(packages)); len(packages) > 0 {

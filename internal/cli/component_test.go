@@ -96,11 +96,32 @@ func TestAddComponentToVue(t *testing.T) {
 	}
 }
 
+func TestAddComponentToAngular(t *testing.T) {
+	root := web(t, map[string]string{
+		"apps/web/package.json":            `{"dependencies":{"@angular/core":"22","@angular/forms":"22"}}`,
+		"apps/web/src/main.ts":             "",
+		"apps/web/libs/ui/button/index.ts": "", "apps/web/libs/ui/input/index.ts": "", "apps/web/libs/ui/label/index.ts": "",
+	})
+	next := addComponent(t, "record-form", "--dir", root)
+	want := []string{
+		"cd apps/web", "npm install -D @spartan-ng/cli@1", "npx ng g @spartan-ng/cli:init --theme=neutral --defaults",
+		"npx ng g @spartan-ng/cli:ui native-select --defaults", "npm install zod@4",
+	}
+	if !reflect.DeepEqual(next, want) {
+		t.Errorf("next = %q", next)
+	}
+	if _, err := os.Stat(filepath.Join(root, "apps/web/src/app/components/kit/record-form.ts")); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "apps/web/components.json")); err != nil {
+		t.Error("the generator of spartan would stop to ask:", err)
+	}
+}
+
 func TestAddComponentErrors(t *testing.T) {
 	for want, files := range map[string]map[string]string{
-		"não encontrei um front":         {"README.md": ""},
-		"ainda não tem componentes para": {"package.json": `{"dependencies":{"@angular/core":"22"}}`},
-		"há mais de um front":            {"apps/a/package.json": `{"dependencies":{"next":"16"}}`, "apps/b/package.json": `{"dependencies":{"next":"16"}}`},
+		"não encontrei um front": {"README.md": ""},
+		"há mais de um front":    {"apps/a/package.json": `{"dependencies":{"next":"16"}}`, "apps/b/package.json": `{"dependencies":{"next":"16"}}`},
 	} {
 		root := web(t, files)
 		if _, err := run("add", "component", "data-table", "--dir", root); err == nil || !strings.Contains(err.Error(), want) {

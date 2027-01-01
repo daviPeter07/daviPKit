@@ -2,8 +2,6 @@
 
 Meu kit para começar e evoluir projetos. Com o executável `dp`, você leva rules, skills, componentes e bases de backend para qualquer projeto, prontos para usar com agentes de IA.
 
-> Em construção: o `dp new` já cria projetos com login em Next.js ou Vue, com NestJS, Spring Boot ou FastAPI e PostgreSQL.
-
 ## Instalar
 
 É só um executável. Não precisa instalar Go.
@@ -48,7 +46,7 @@ Para pular as perguntas, como em scripts e agentes:
 dp new estoque-facil --type management --front next --back nest --agents claude,codex --yes
 ```
 
-Precisa do Git, do Node.js 22.18 ou mais novo e do Docker, que roda o banco. Com `--back spring`, também do Java 21 ou mais novo. Com `--back fastapi`, do [uv](https://docs.astral.sh/uv), que instala o Python.
+Precisa do Git, do Node.js 22.18 ou mais novo e do Docker, que roda o banco. Com `--front angular`, o Node.js precisa ser o 22.22.3, o 24.15 ou um mais novo. Com `--back spring`, também do Java 21 ou mais novo. Com `--back fastapi`, do [uv](https://docs.astral.sh/uv), que instala o Python.
 
 ## Usar em um projeto que já existe
 
@@ -66,20 +64,18 @@ dp add component data-table    # adiciona um componente de tela
 
 **Skills** são tarefas que o agente executa quando você pede, como "cria o módulo de clientes". Por padrão vão só para o Claude Code. Para incluir o Codex, use `--agents claude,codex` uma vez, e o projeto guarda a escolha.
 
-**Componentes** são as peças das telas de gestão, feitas sobre o shadcn do seu front. Vão para `components/kit`, dentro do front, e passam a ser seus. No fim, o `dp` mostra o que falta instalar para eles funcionarem.
+**Componentes** são as peças das telas de gestão, feitas sobre o shadcn do seu front (no Angular, o spartan). Vão para `components/kit`, dentro do front, e passam a ser seus. No fim, o `dp` mostra o que falta instalar para eles funcionarem.
 
 Se um arquivo do projeto estiver diferente do kit, ele é mantido. Use `--force` para trocar e `--dry-run` para só ver o que seria feito.
 
 ## O que tem no kit
 
-| Parte | Conteúdo | Situação |
-| --- | --- | --- |
-| Rules | Gerais e de sistemas de gestão | Pronto |
-| Skills | `start-frontend`, `start-backend`, `start-database` e `new-module` | Pronto |
-| `dp new` | Next.js ou Vue, com NestJS, Spring Boot ou FastAPI e PostgreSQL, com login | Pronto |
-| `dp new` | Angular | A fazer |
-| Componentes | Next.js e Vue: menu lateral, tabela com filtros, formulário, confirmação de exclusão e estados de carregando, vazio e erro | Pronto |
-| Componentes | Angular | A fazer |
+| Parte | Conteúdo |
+| --- | --- |
+| Rules | Gerais e de sistemas de gestão |
+| Skills | `start-frontend`, `start-backend`, `start-database` e `new-module` |
+| `dp new` | Next.js, Vue ou Angular, com NestJS, Spring Boot ou FastAPI e PostgreSQL, com login |
+| Componentes | Next.js, Vue e Angular: menu lateral, tabela com filtros, formulário, confirmação de exclusão e estados de carregando, vazio e erro |
 
 As skills atendem Next.js, Vue e Angular no front, e NestJS, Spring Boot e FastAPI no back.
 
