@@ -168,6 +168,13 @@ test('says which fields are invalid', async () => {
   }
 });
 
+test('takes only the right type of each field', async () => {
+  const name = `Typed ${run}`;
+  assertInvalid(await call('POST', '/api/products', { name, price: 10.5 }), 'price');
+  assertInvalid(await call('POST', '/api/products', { name: 5, price: '1' }), 'name');
+  assertInvalid(await call('POST', '/api/products', { name, price: '1', active: 'true' }), 'active');
+});
+
 test('refuses a duplicate, even when two arrive together', async () => {
   const all = await Promise.all([create('Twin'), create('Twin')]);
   assert.deepEqual(all.map((r) => r.status).sort(), [201, 409]);
