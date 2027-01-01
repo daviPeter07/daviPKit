@@ -1,0 +1,3 @@
+description: List with search, filters and pages in the URL.
+shadcn: [button, input, label, native-select, table]
+needs: [states]
