@@ -1,0 +1,73 @@
+package project
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// Runner runs a command in dir and returns everything it printed.
+type Runner func(dir, name string, args ...string) (string, error)
+
+// Exec is the real Runner. The commands cannot ask anything.
+func Exec(dir, name string, args ...string) (string, error) {
+	cmd := exec.Command(name, args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "CI=1", "NO_COLOR=1", "npm_config_yes=true", "npm_config_audit=false",
+		"npm_config_fund=false", "npm_config_update_notifier=false")
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Run()
+	return out.String(), err
+}
+
+// CommandError is a command that failed, with what it printed.
+type CommandError struct {
+	Command string
+	Output  string
+	Err     error
+}
+
+func (e *CommandError) Error() string {
+	lines := strings.Split(strings.TrimSpace(e.Output), "\n")
+	if len(lines) > 25 {
+		lines = lines[len(lines)-25:]
+	}
+	return fmt.Sprintf("o comando falhou (%v): %s\n\n%s", e.Err, e.Command, strings.Join(lines, "\n"))
+}
+
+func (e *CommandError) Unwrap() error { return e.Err }
+
+var nodeVersion = regexp.MustCompile(`v(\d+)\.(\d+)`)
+
+// CheckTools confirms, before anything is written, that what the project needs
+// is installed. Docker is only a warning: the project is created without it.
+func (p *Project) CheckTools() (warning string, err error) {
+	if _, err := p.run(".", "git", "--version"); err != nil {
+		return "", errors.New("o Git não está instalado: https://git-scm.com/downloads")
+	}
+	if p.Front == "none" && p.Back == "none" {
+		return "", nil
+	}
+	out, err := p.run(".", "node", "--version")
+	v := nodeVersion.FindStringSubmatch(out)
+	if err != nil || v == nil {
+		return "", errors.New("o Node.js não está instalado, e o projeto precisa do 22.18 ou mais novo: https://nodejs.org")
+	}
+	major, _ := strconv.Atoi(v[1])
+	minor, _ := strconv.Atoi(v[2])
+	if major < 22 || major == 22 && minor < 18 {
+		return "", fmt.Errorf("o Node.js instalado é o %s, e o projeto precisa do 22.18 ou mais novo: https://nodejs.org", v[0])
+	}
+	if p.Back != "none" {
+		if _, err := p.run(".", "docker", "--version"); err != nil {
+			warning = "O Docker não está instalado. O projeto será criado, mas o banco só sobe com ele: https://www.docker.com/get-started"
+		}
+	}
+	return warning, nil
+}

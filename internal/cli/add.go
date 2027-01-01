@@ -39,13 +39,9 @@ func newAdd(version string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			for _, a := range opt.Agents {
-				if !slices.Contains(install.AgentNames, a) {
-					return fmt.Errorf("o agente %q não existe, use: %s", a, strings.Join(install.AgentNames, ", "))
-				}
+			if err := checkAgents(&opt.Agents); err != nil {
+				return err
 			}
-			slices.Sort(opt.Agents)
-			opt.Agents = slices.Compact(opt.Agents)
 			cat, err := catalog.Load(kit.FS)
 			if err != nil {
 				return err
@@ -85,14 +81,27 @@ func newAdd(version string) *cobra.Command {
 	return cmd
 }
 
-func projectRoot(dir string) (string, error) {
-	if dir == "" {
-		wd, err := os.Getwd()
-		if err != nil {
-			return "", err
+func checkAgents(agents *[]string) error {
+	for _, a := range *agents {
+		if !slices.Contains(install.AgentNames, a) {
+			return fmt.Errorf("o agente %q não existe, use: %s", a, strings.Join(install.AgentNames, ", "))
 		}
-		return install.FindRoot(wd), nil
 	}
+	slices.Sort(*agents)
+	*agents = slices.Compact(*agents)
+	return nil
+}
+
+func projectRoot(dir string) (string, error) {
+	root, err := folder(dir)
+	if err != nil || dir != "" {
+		return root, err
+	}
+	return install.FindRoot(root), nil
+}
+
+// folder returns the absolute path of dir, or of the current folder.
+func folder(dir string) (string, error) {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return "", err

@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/daviPeter07/daviPKit/internal/project"
 )
 
 const usage = `Uso:
@@ -28,13 +30,14 @@ Para saber mais sobre um comando: {{.CommandPath}} <comando> --help{{end}}
 // New returns the dp command. Errors are returned, not printed.
 func New(version string) *cobra.Command {
 	// On Windows, shown when someone double-clicks the executable.
-	cobra.MousetrapHelpText = "O dp é usado pelo terminal.\n\nAbra o PowerShell na pasta do projeto e rode: dp list\n"
+	cobra.MousetrapHelpText = "O dp é usado pelo terminal.\n\nAbra o PowerShell e rode: dp new\n"
 
 	root := &cobra.Command{
 		Use:   "dp",
-		Short: "Leva rules e skills do daviPKit para os seus projetos",
-		Long:  "dp leva as rules e skills do daviPKit para os seus projetos, prontas para agentes de IA.",
-		Example: "  dp list\n" +
+		Short: "Cria projetos e leva rules e skills para eles",
+		Long:  "dp cria projetos e leva as rules e skills do daviPKit para eles, prontas para agentes de IA.",
+		Example: "  dp new\n" +
+			"  dp list\n" +
 			"  dp add rule general\n" +
 			"  dp add skill new-module",
 		Version:               version,
@@ -56,7 +59,7 @@ func New(version string) *cobra.Command {
 	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		return fmt.Errorf("opção inválida (%w), veja as opções com: %s --help", err, cmd.CommandPath())
 	})
-	root.AddCommand(newAdd(version), newList())
+	root.AddCommand(newNew(version, project.Exec), newAdd(version), newList())
 
 	root.Flags().BoolP("version", "v", false, "mostra a versão")
 	for _, cmd := range append(root.Commands(), root) {

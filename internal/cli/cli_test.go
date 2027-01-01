@@ -86,6 +86,28 @@ func TestListShowsOnlyTheFirstSentence(t *testing.T) {
 	}
 }
 
+func TestNewDryRun(t *testing.T) {
+	dir := t.TempDir()
+	out, err := run("new", "estoque-facil", "--yes", "--dry-run", "--json", "--dir", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Root   string
+		DryRun bool
+		Steps  []string
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("%v in %s", err, out)
+	}
+	if got.Root != filepath.Join(dir, "estoque-facil") || !got.DryRun || len(got.Steps) != 4 {
+		t.Errorf("unexpected plan: %s", out)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Errorf("dry run wrote %v", entries)
+	}
+}
+
 func TestErrorsAreInPortuguese(t *testing.T) {
 	root := t.TempDir()
 	for want, args := range map[string][]string{
@@ -95,6 +117,11 @@ func TestErrorsAreInPortuguese(t *testing.T) {
 		`comando "lsit" não existe`:    {"lsit"},
 		"opção inválida":               {"list", "--nope"},
 		`o agente "cursor" não existe`: {"add", "skill", "start", "--agents", "cursor", "--dir", root},
+		"use um nome com letras":       {"new", "Estoque Fácil", "--yes"},
+		"--front vue não existe":       {"new", "x", "--front", "vue"},
+		"informe um nome só":           {"new", "estoque", "facil"},
+		"faltam escolhas":              {"new", "x", "--json"},
+		"informe o nome do projeto":    {"new", "--yes"},
 		"a pasta":                      {"add", "rule", "general", "--dir", filepath.Join(root, "missing")},
 	} {
 		_, err := run(args...)
@@ -108,7 +135,7 @@ func TestErrorsAreInPortuguese(t *testing.T) {
 }
 
 func TestHelpHasNoEnglish(t *testing.T) {
-	for _, args := range [][]string{{}, {"--help"}, {"add", "--help"}, {"list", "-h"}} {
+	for _, args := range [][]string{{}, {"--help"}, {"add", "--help"}, {"list", "-h"}, {"new", "--help"}} {
 		out, err := run(args...)
 		if err != nil {
 			t.Fatal(err)
