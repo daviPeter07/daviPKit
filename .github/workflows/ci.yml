@@ -4,12 +4,42 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The official tools change without warning. Once a week, everything runs.
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to the pull request stops the checks of the previous one.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.changed.outputs.code }}
+      stacks: ${{ steps.changed.outputs.stacks }}
+      os: ${{ steps.changed.outputs.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: changed
+        env:
+          # The first parent of the merge that GitHub tests is the branch that receives it.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          if [ -n "$BASE" ]; then files=$(git diff --name-only --no-renames "$BASE" HEAD); else files=everything; fi
+          echo "$files"
+          .github/changed.sh <<<"$files" | tee -a "$GITHUB_OUTPUT"
+
   test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
@@ -25,11 +55,13 @@ jobs:
 
   # Each job below creates a real project with the official tools and uses it,
   # with login and, on Linux, also without.
-  project:
+  next:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.stacks), 'next')
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(needs.changes.outputs.os) }}
         login: [--auth]
         include:
           - os: ubuntu-latest
@@ -48,12 +80,37 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: go run ./cmd/dp new demo --yes ${{ matrix.login }} --agents claude,codex --dir "$RUNNER_TEMP"
+      - run: go run ./cmd/dp new demo --yes ${{ matrix.login }} --front next --back none --agents claude,codex --dir "$RUNNER_TEMP"
       - name: Check the frontend
         working-directory: ${{ runner.temp }}/demo/apps/web
         run: |
           npm run lint && npm test && npm run build
           grep -q 'Pular para o conteúdo' .next/server/app/index.html  # the start page is the one of the kit
+
+  nest:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.stacks), 'nest')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.changes.outputs.os) }}
+        login: [--auth]
+        include:
+          - os: ubuntu-latest
+            login: ""
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: go run ./cmd/dp new demo --yes ${{ matrix.login }} --front none --back nest --dir "$RUNNER_TEMP"
       - name: Check the API
         working-directory: ${{ runner.temp }}/demo/apps/api
         run: npm run lint && npm run build
@@ -78,10 +135,12 @@ jobs:
 
   # The same with Spring Boot, which has to pass the same contract.
   spring:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.stacks), 'spring')
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(needs.changes.outputs.os) }}
         login: [--auth]
         include:
           - os: ubuntu-latest
@@ -120,10 +179,12 @@ jobs:
 
   # The same with FastAPI, which has to pass the same contract.
   fastapi:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.stacks), 'fastapi')
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(needs.changes.outputs.os) }}
         login: [--auth]
         include:
           - os: ubuntu-latest
@@ -163,10 +224,12 @@ jobs:
 
   # The frontend in Vue. Its API is the same of the other jobs.
   vue:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.stacks), 'vue')
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(needs.changes.outputs.os) }}
         login: [--auth]
         include:
           - os: ubuntu-latest
@@ -190,10 +253,12 @@ jobs:
 
   # The frontend in Angular. Its API is the same of the other jobs.
   angular:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.stacks), 'angular')
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(needs.changes.outputs.os) }}
         login: [--auth]
         include:
           - os: ubuntu-latest
@@ -214,3 +279,13 @@ jobs:
       - name: Check the frontend
         working-directory: ${{ runner.temp }}/demo/apps/web
         run: npm run lint && npm test && npm run build
+
+  # The one that the main branch asks for, because the others do not always run.
+  ci:
+    needs: [changes, test, next, vue, angular, nest, spring, fastapi]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo '${{ join(needs.*.result, ' ') }}'
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
