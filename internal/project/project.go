@@ -28,6 +28,7 @@ type Options struct {
 	Type   string
 	Front  string
 	Back   string
+	Auth   bool // login, roles and permissions
 	Agents []string
 }
 
@@ -170,7 +171,7 @@ func (p *Project) copyArchitecture(name, dir string) error {
 		return err
 	}
 	return fs.WalkDir(src, ".", func(file string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		if err != nil || d.IsDir() || !p.Auth && onlyForAuth(file) {
 			return err
 		}
 		content, err := fs.ReadFile(src, file)
@@ -178,7 +179,7 @@ func (p *Project) copyArchitecture(name, dir string) error {
 			return err
 		}
 		names := strings.NewReplacer("\r\n", "\n", "__NAME__", p.Name, "__PACKAGE__", javaPackage(p.Name))
-		return writeFile(filepath.Join(dir, filepath.FromSlash(names.Replace(file))), names.Replace(string(content)))
+		return writeFile(filepath.Join(dir, filepath.FromSlash(names.Replace(file))), chooseAuth(names.Replace(string(content)), p.Auth))
 	})
 }
 

@@ -37,7 +37,7 @@ func newNew(version string, run project.Runner) *cobra.Command {
 			"Sem opções, pergunta cada escolha. Com --yes, usa o padrão no que você não informar.",
 		Example: "  dp new\n" +
 			"  dp new estoque-facil --yes\n" +
-			"  dp new estoque-facil --type management --front next --back nest --agents claude,codex --yes",
+			"  dp new estoque-facil --type management --front next --back nest --auth --agents claude,codex --yes",
 		DisableFlagsInUseLine: true,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 1 {
@@ -66,11 +66,12 @@ func newNew(version string, run project.Runner) *cobra.Command {
 				}
 			}
 
-			if !yes && incomplete(opt) {
-				if !term.IsTerminal(int(os.Stdin.Fd())) || asJSON {
+			askAuth := !cmd.Flags().Changed("auth")
+			if terminal := term.IsTerminal(int(os.Stdin.Fd())) && !asJSON; !yes && (incomplete(opt) || askAuth && terminal) {
+				if !terminal {
 					return errors.New("faltam escolhas e não há um terminal para perguntar: informe o nome e use --yes para aceitar o padrão no resto")
 				}
-				if err := ask(&opt); errors.Is(err, huh.ErrUserAborted) {
+				if err := ask(&opt, askAuth); errors.Is(err, huh.ErrUserAborted) {
 					return errors.New("cancelado, nada foi criado")
 				} else if err != nil {
 					return err
@@ -107,6 +108,7 @@ func newNew(version string, run project.Runner) *cobra.Command {
 	cmd.Flags().StringVar(&opt.Type, "type", "", "`tipo` de projeto: "+strings.Join(project.Types, ", "))
 	cmd.Flags().StringVar(&opt.Front, "front", "", "`front`: "+strings.Join(project.Fronts, ", "))
 	cmd.Flags().StringVar(&opt.Back, "back", "", "`backend`: "+strings.Join(project.Backs, ", "))
+	cmd.Flags().BoolVar(&opt.Auth, "auth", false, "adiciona login, papéis de acesso e usuários (padrão: sem login)")
 	cmd.Flags().StringSliceVar(&opt.Agents, "agents", nil, "`agentes` que recebem as skills: "+strings.Join(install.AgentNames, ", "))
 	cmd.Flags().StringVar(&dir, "dir", "", "`pasta` onde o projeto será criado (padrão: a atual)")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "não pergunta, usa o padrão no que faltar")
@@ -126,8 +128,10 @@ func setDefault(value *string, allowed []string) {
 }
 
 // ask shows only the questions that the flags did not answer.
-func ask(opt *project.Options) error {
+func ask(opt *project.Options, askAuth bool) error {
 	var fields []huh.Field
+	var login *huh.Group
+	answer := ""
 	if opt.Name == "" {
 		fields = append(fields, huh.NewInput().Title("Nome do projeto").Placeholder("estoque-facil").
 			Value(&opt.Name).Validate(project.CheckName))
@@ -140,6 +144,11 @@ func ask(opt *project.Options) error {
 	choose("Tipo", &opt.Type, project.Types)
 	choose("Front", &opt.Front, project.Fronts)
 	choose("Backend", &opt.Back, project.Backs)
+	if askAuth {
+		login = huh.NewGroup(authField(&answer)).
+			WithHideFunc(func() bool { return opt.Front == "none" && opt.Back == "none" })
+	}
+	afterLogin := len(fields)
 	if len(opt.Agents) == 0 {
 		opt.Agents = []string{"claude"}
 		fields = append(fields, agentsField(&opt.Agents))
@@ -148,8 +157,31 @@ func ask(opt *project.Options) error {
 	for _, f := range fields {
 		groups = append(groups, huh.NewGroup(f))
 	}
+	if login != nil {
+		groups = slices.Insert(groups, afterLogin, login)
+	}
 	// The built-in help is in English. The descriptions say what is needed.
-	return huh.NewForm(groups...).WithShowHelp(false).Run()
+	err := huh.NewForm(groups...).WithShowHelp(false).Run()
+	if askAuth {
+		opt.Auth = isYes(answer)
+	}
+	return err
+}
+
+// authField is a question of the terminal: Enter takes the capital letter.
+func authField(answer *string) huh.Field {
+	return huh.NewInput().Title("Adicionar login? (y/N)").Description("Com usuários e papéis de acesso. Enter responde não").
+		CharLimit(3).Value(answer).
+		Validate(func(v string) error {
+			if v = strings.ToLower(strings.TrimSpace(v)); isYes(v) || v == "" || v == "n" || v == "no" || v == "não" || v == "nao" {
+				return nil
+			}
+			return errors.New("responda y ou n")
+		})
+}
+
+func isYes(v string) bool {
+	return slices.Contains([]string{"y", "yes", "s", "sim"}, strings.ToLower(strings.TrimSpace(v)))
 }
 
 func agentsField(value *[]string) huh.Field {

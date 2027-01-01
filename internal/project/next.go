@@ -27,7 +27,7 @@ func (p *Project) createNext() error {
 	}
 	if err := edit(filepath.Join(web, "next.config.ts"),
 		"const nextConfig: NextConfig = {\n", `const nextConfig: NextConfig = {
-  // The browser only talks to this origin, so the session cookie just works.
+  // The browser only talks to this origin: cookies just work, with no CORS.
   rewrites: async () => [
     {
       source: "/api/:path*",

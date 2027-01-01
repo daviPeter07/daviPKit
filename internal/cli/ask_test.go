@@ -17,3 +17,17 @@ func TestAgentsQuestionShowsTheAgents(t *testing.T) {
 		}
 	}
 }
+
+func TestLoginIsOnlyAddedWhenAsked(t *testing.T) {
+	answer := ""
+	form := huh.NewForm(huh.NewGroup(authField(&answer))).WithShowHelp(false)
+	form.Init()
+	if got := form.View(); !strings.Contains(got, "Adicionar login? (y/N)") {
+		t.Errorf("unexpected question:\n%s", got)
+	}
+	for v, want := range map[string]bool{"": false, "n": false, "N": false, "não": false, "y": true, "Y": true, " sim ": true} {
+		if isYes(v) != want {
+			t.Errorf("%q = %v", v, !want)
+		}
+	}
+}
