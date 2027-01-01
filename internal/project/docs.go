@@ -102,7 +102,8 @@ func (p *Project) agentsGuide() string {
 
 - Routes in ` + "`src/app`" + ` only compose what comes from ` + "`src/modules/<domain>`" + `. What two or more domains use goes to ` + "`src/shared`" + `. ` + "`src/components/ui`" + ` comes from shadcn.
 - ` + "`src/components/kit`" + ` has the pieces of every screen: ` + "`DataTable`" + ` and ` + "`ListToolbar`" + `, ` + "`RecordForm`" + `, ` + "`ConfirmDelete`" + `, ` + "`AppShell`" + ` and the loading, empty and error states. Use them before writing another one.
-- Server Components read with ` + "`apiGet`" + `. The browser sends with ` + "`send`" + `, to ` + "`/api/...`" + ` on its own origin.
+- Server Components read with ` + "`apiGet`" + `. The browser reads with ` + "`getJson`" + ` and sends with ` + "`send`" + `, to ` + "`/api/...`" + ` on its own origin.
+- Lists: nuqs keeps page, size, search and filters in the URL, and React Query keeps what came from the API. The server loads the first page (` + "`product-list.tsx`" + `) and the browser the next ones (` + "`product-table.tsx`" + `). Each module has its queries in one file, such as ` + "`product-queries.ts`" + `, and invalidates them after a change.
 - Pages that need a login go in ` + "`src/app/(app)`" + `. Hide what the user cannot do with ` + "`can('permission')`" + `. The API refuses it anyway.
 - Check: ` + "`npm run lint && npm test && npm run build`" + `
 

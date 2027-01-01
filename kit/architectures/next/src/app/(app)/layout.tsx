@@ -2,6 +2,7 @@ import { House, Package } from "lucide-react";
 import { Suspense } from "react";
 import { AppShell } from "@/components/kit/app-shell";
 import { UserMenu } from "@/modules/auth/user-menu";
+import { Providers } from "./providers";
 
 const items = [
   { href: "/", label: "Início", icon: <House /> },
@@ -20,7 +21,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         </Suspense>
       }
     >
-      {children}
+      <Providers>{children}</Providers>
     </AppShell>
   );
 }

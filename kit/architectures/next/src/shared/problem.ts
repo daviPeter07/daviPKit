@@ -4,6 +4,21 @@ import { fullLoad } from "./full-load";
 /** The format of every error of the API (RFC 9457). */
 type Problem = { detail?: string; errors?: { field: string; message: string }[] };
 
+/** The API answered, but not with what was asked. */
+export class ApiError extends Error {
+  constructor(readonly status: number) {
+    super(`The API answered ${status}`);
+  }
+}
+
+/** Reads from the API in the browser. For the queries of React Query. */
+export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(path, { signal });
+  if (response.status === 401) fullLoad("/login"); // the session ended
+  if (!response.ok) throw new ApiError(response.status);
+  return response.json();
+}
+
 const UNAVAILABLE = "Não foi possível falar com o servidor. Tente de novo.";
 
 /** Sends JSON from the browser. Returns what to show in the form, or null when it worked. */

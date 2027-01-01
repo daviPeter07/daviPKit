@@ -21,7 +21,7 @@ func (p *Project) createNext() error {
 		append(append([]string{"npx", "shadcn@4", "add"}, p.shadcn()...), "-y"),
 		// @types/node goes up together, or npm refuses to install Vitest.
 		[]string{"npm", "install", "-D", "@types/node@22", "vitest@5", "jsdom@31", "@testing-library/react@16", "@testing-library/jest-dom@8"},
-		[]string{"npm", "install", "server-only@0", "zod@4"},
+		[]string{"npm", "install", "server-only@0", "zod@4", "nuqs@2", "@tanstack/react-query@5"},
 		[]string{"npm", "pkg", "set", "scripts.test=vitest run"},
 	)
 	if err != nil {
