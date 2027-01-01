@@ -1,6 +1,6 @@
 package com.__PACKAGE__;
 
-import com.__PACKAGE__.auth.TestUsers;
+import com.__PACKAGE__.auth.TestUsers; // dp:auth
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -15,7 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({ TestcontainersConfiguration.class, TestUsers.class })
+@Import({ TestcontainersConfiguration.class, TestUsers.class }) // dp:auth
+// dp:no-auth| @Import(TestcontainersConfiguration.class)
 @Transactional
 public @interface ApiTest {
 

@@ -1,5 +1,5 @@
 import type { FormErrors } from "@/components/kit/record-form";
-import { fullLoad } from "./full-load";
+import { fullLoad } from "./full-load"; // dp:auth
 
 /** The format of every error of the API (RFC 9457). */
 type Problem = { detail?: string; errors?: { field: string; message: string }[] };
@@ -14,7 +14,9 @@ export class ApiError extends Error {
 /** Reads from the API in the browser. For the queries of React Query. */
 export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, { signal });
+  // dp:auth {
   if (response.status === 401) fullLoad("/login"); // the session ended
+  // dp:auth }
   if (!response.ok) throw new ApiError(response.status);
   return response.json();
 }
@@ -30,8 +32,10 @@ export async function send(method: "POST" | "PATCH" | "DELETE", path: string, bo
       body: JSON.stringify(body),
     });
     if (response.ok) return null;
+    // dp:auth {
     // The session ended. The login itself also answers 401, and there it is an error to show.
     if (response.status === 401 && window.location.pathname !== "/login") fullLoad("/login");
+    // dp:auth }
     const problem: Problem = await response.json();
     const fields = Object.fromEntries((problem.errors ?? []).map((error) => [error.field, error.message]));
     return { form: problem.errors ? undefined : (problem.detail ?? UNAVAILABLE), fields };

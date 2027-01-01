@@ -55,7 +55,7 @@ export interface NavItem {
             </div>
           </div>
         </div>
-        <div hlmSidebarFooter class="border-t p-4"><ng-content select="[user]" /></div>
+        <div hlmSidebarFooter class="border-t p-4 empty:hidden"><ng-content select="[user]" /></div>
       </hlm-sidebar>
       <main hlmSidebarInset>
         <header class="flex h-14 shrink-0 items-center gap-3 border-b px-4">

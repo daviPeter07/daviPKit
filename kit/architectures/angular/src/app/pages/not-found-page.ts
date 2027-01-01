@@ -10,7 +10,8 @@ import { EmptyState } from '@/components/kit/states';
   template: `
     <app-empty-state
       heading="Não encontramos esta página"
-      description="Ela pode ter sido excluída, ou você não tem acesso a ela."
+      description="Ela pode ter sido excluída, ou você não tem acesso a ela." <!-- dp:auth -->
+      <!-- dp:no-auth| description="Ela pode ter sido excluída ou mudado de endereço." -->
     >
       <a hlmBtn variant="outline" routerLink="/">Ir para o início</a>
     </app-empty-state>

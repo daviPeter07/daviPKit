@@ -1,5 +1,5 @@
 import type { FormErrors } from '@/components/kit/form-errors'
-import { fullLoad } from './full-load'
+import { fullLoad } from './full-load' // dp:auth
 
 /** The API answered, but not with what was asked. */
 export class ApiError extends Error {
@@ -33,8 +33,10 @@ export async function send(
       body: JSON.stringify(body),
     })
     if (response.ok) return null
+    // dp:auth {
     // The login itself also answers 401, and there it is an error to show.
     if (response.status === 401 && window.location.pathname !== '/login') openLogin()
+    // dp:auth }
     const problem: Problem = await response.json()
     const fields = Object.fromEntries(
       (problem.errors ?? []).map((error) => [error.field, error.message]),
@@ -44,9 +46,11 @@ export async function send(
     return { form: UNAVAILABLE, fields: {} }
   }
 }
+// dp:auth {
 
 /** The session ended. After the login, the person comes back to this page. */
 export function openLogin() {
   const page = window.location.pathname + window.location.search
   fullLoad(page === '/' ? '/login' : `/login?next=${encodeURIComponent(page)}`)
 }
+// dp:auth }

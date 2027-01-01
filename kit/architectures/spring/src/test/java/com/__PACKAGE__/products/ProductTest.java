@@ -9,12 +9,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.__PACKAGE__.ApiTest;
-import com.__PACKAGE__.auth.Role;
-import com.__PACKAGE__.auth.TestUsers;
+import com.__PACKAGE__.auth.Role; // dp:auth
+import com.__PACKAGE__.auth.TestUsers; // dp:auth
 import com.jayway.jsonpath.JsonPath;
-import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.Cookie; // dp:auth
 import org.hamcrest.Matchers;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeEach; // dp:auth
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -28,6 +28,7 @@ class ProductTest {
 	@Autowired
 	MockMvc http;
 
+	// dp:auth {
 	@Autowired
 	TestUsers users;
 
@@ -38,8 +39,14 @@ class ProductTest {
 		operator = users.signIn(Role.OPERATOR);
 	}
 
+	// dp:auth }
+	ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
+		return http.perform(request.cookie(operator)); // dp:auth
+		// dp:no-auth| return http.perform(request);
+	}
+
 	ResultActions send(MockHttpServletRequestBuilder request, String body) throws Exception {
-		return http.perform(request.cookie(operator).contentType(MediaType.APPLICATION_JSON).content(body));
+		return perform(request.contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 
 	ResultActions create(String name, String price) throws Exception {
@@ -55,7 +62,7 @@ class ProductTest {
 	void createsAProductAndFindsItByPartOfTheName() throws Exception {
 		createdId("Café");
 		createdId("Chá");
-		http.perform(get("/api/products").param("search", "CAFE").cookie(operator))
+		perform(get("/api/products").param("search", "CAFE"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.total").value(1))
 			.andExpect(jsonPath("$.items[0].name").value("Café"))
@@ -92,14 +99,14 @@ class ProductTest {
 	void findsAProductByItsNewNameAfterAnUpdate() throws Exception {
 		send(patch("/api/products/{id}", createdId("Café")), "{\"name\":\"Água\",\"active\":false}")
 			.andExpect(status().isOk());
-		http.perform(get("/api/products").param("search", "agua").param("active", "false").cookie(operator))
+		perform(get("/api/products").param("search", "agua").param("active", "false"))
 			.andExpect(jsonPath("$.total").value(1));
 	}
 
 	@Test
 	void deletes() throws Exception {
 		var id = createdId("Café");
-		http.perform(delete("/api/products/{id}", id).cookie(operator)).andExpect(status().isNoContent());
-		http.perform(delete("/api/products/{id}", id).cookie(operator)).andExpect(status().isNotFound());
+		perform(delete("/api/products/{id}", id)).andExpect(status().isNoContent());
+		perform(delete("/api/products/{id}", id)).andExpect(status().isNotFound());
 	}
 }

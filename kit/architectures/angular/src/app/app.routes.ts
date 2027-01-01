@@ -1,6 +1,6 @@
 import type { Routes } from '@angular/router';
 import { AppLayout } from './layouts/app-layout';
-import { signedIn } from './modules/auth/guards';
+import { signedIn } from './modules/auth/guards'; // dp:auth
 import { productRoutes } from './modules/products/product.routes';
 
 const notFound = {
@@ -9,16 +9,20 @@ const notFound = {
 };
 
 export const routes: Routes = [
+  // dp:auth {
   {
     path: 'login',
     title: 'Entrar',
     loadComponent: () => import('./modules/auth/login-page').then((m) => m.LoginPage),
   },
+  // dp:auth }
   {
+    // dp:auth {
     // Every page that needs a login.
+    // dp:auth }
     path: '',
     component: AppLayout,
-    canMatch: [signedIn],
+    canMatch: [signedIn], // dp:auth
     children: [
       {
         path: '',

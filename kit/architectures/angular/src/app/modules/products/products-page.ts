@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core'; // dp:auth
+// dp:no-auth| import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
@@ -7,7 +8,7 @@ import { Column, DataTable } from '@/components/kit/data-table';
 import { injectListQuery } from '@/components/kit/list-query';
 import { ListToolbar } from '@/components/kit/list-toolbar';
 import { EmptyState, ErrorState, ListSkeleton } from '@/components/kit/states';
-import { CurrentUser } from '@/modules/auth/user';
+import { CurrentUser } from '@/modules/auth/user'; // dp:auth
 import { formatMoney } from '@/shared/money';
 import { type Product, productFilters, Products } from './products';
 
@@ -28,9 +29,12 @@ import { type Product, productFilters, Products } from './products';
   template: `
     <div class="flex min-h-9 flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-semibold">Produtos</h1>
+      <!-- dp:auth { -->
       @if (canWrite()) {
         <a hlmBtn routerLink="/products/new">Novo produto</a>
       }
+      <!-- dp:auth } -->
+      <!-- dp:no-auth| <a hlmBtn routerLink="/products/new">Novo produto</a> -->
     </div>
     <app-list-toolbar searchLabel="Buscar por nome" [filters]="filters()" />
     @if (products.data(); as page) {
@@ -43,6 +47,7 @@ import { type Product, productFilters, Products } from './products';
         [updating]="products.isPlaceholderData()"
       >
         <ng-template appColumn header="Nome" [of]="page.items" let-product>
+          <!-- dp:auth { -->
           @if (canWrite()) {
             <a
               class="font-medium underline-offset-4 hover:underline"
@@ -52,6 +57,12 @@ import { type Product, productFilters, Products } from './products';
           } @else {
             {{ product.name }}
           }
+          <!-- dp:auth } -->
+          <!-- dp:no-auth| <a -->
+          <!-- dp:no-auth|   class="font-medium underline-offset-4 hover:underline" -->
+          <!-- dp:no-auth|   [routerLink]="['/products', product.id]" -->
+          <!-- dp:no-auth|   >{{ product.name }}</a -->
+          <!-- dp:no-auth| > -->
         </ng-template>
         <ng-template appColumn header="Situação" secondary [of]="page.items" let-product>
           <span hlmBadge [variant]="product.active ? 'secondary' : 'outline'">
@@ -64,15 +75,21 @@ import { type Product, productFilters, Products } from './products';
         <app-empty-state
           empty
           heading="Nenhum produto ainda"
+          <!-- dp:auth { -->
           [description]="
             canWrite()
               ? 'Cadastre o primeiro para começar.'
               : 'Quando alguém cadastrar, eles aparecem aqui.'
           "
+          <!-- dp:auth } -->
+          <!-- dp:no-auth| description="Cadastre o primeiro para começar." -->
         >
+          <!-- dp:auth { -->
           @if (canWrite()) {
             <a hlmBtn routerLink="/products/new">Novo produto</a>
           }
+          <!-- dp:auth } -->
+          <!-- dp:no-auth| <a hlmBtn routerLink="/products/new">Novo produto</a> -->
         </app-empty-state>
       </app-data-table>
     } @else if (products.isPending()) {
@@ -87,10 +104,10 @@ import { type Product, productFilters, Products } from './products';
 })
 export class ProductsPage {
   private readonly service = inject(Products);
-  private readonly me = inject(CurrentUser);
+  private readonly me = inject(CurrentUser); // dp:auth
 
   protected readonly filters = signal(productFilters);
-  protected readonly canWrite = computed(() => this.me.can('products:write'));
+  protected readonly canWrite = computed(() => this.me.can('products:write')); // dp:auth
   protected readonly money = formatMoney;
   protected readonly key = (product: Product) => product.id;
 
