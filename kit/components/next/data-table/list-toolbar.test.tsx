@@ -1,62 +1,61 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { type OnUrlUpdateFunction, NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { type Filter, listParams } from "./list-params";
 import { ListToolbar } from "./list-toolbar";
 
-const nav = vi.hoisted(() => ({ query: "", replace: vi.fn() }));
-vi.mock("next/navigation", () => ({
-  usePathname: () => "/items",
-  useRouter: () => ({ replace: nav.replace }),
-  useSearchParams: () => new URLSearchParams(nav.query),
-}));
+const filters: Filter[] = [{ name: "active", label: "Situação", options: [{ value: "true", label: "Ativos" }] }];
+const params = listParams(filters);
+const updated = vi.fn<OnUrlUpdateFunction>();
+const urls = () => updated.mock.calls.map(([{ queryString, options }]) => [queryString, options.history]);
 
-const filters = [{ name: "active", label: "Situação", options: [{ value: "true", label: "Ativos" }] }];
-const toolbar = <ListToolbar searchLabel="Buscar" filters={filters} />;
+const toolbar = (url: string) => (
+  <NuqsTestingAdapter searchParams={url} onUrlUpdate={updated} hasMemory rateLimitFactor={0}>
+    <ListToolbar params={params} searchLabel="Buscar" filters={filters} />
+  </NuqsTestingAdapter>
+);
 const type = (value: string) => fireEvent.change(screen.getByLabelText("Buscar"), { target: { value } });
-const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   vi.useFakeTimers();
-  nav.query = "";
-  nav.replace.mockReset();
+  updated.mockReset();
 });
 afterEach(() => vi.useRealTimers());
 
-it("searches once, after the person stops typing", () => {
-  nav.query = "active=true&page=3";
-  render(toolbar);
+it("searches once, after the person stops typing, and goes back to page 1", async () => {
+  render(toolbar("?active=true&page=3"));
   type("ca");
-  wait(200);
-  type("café");
-  wait(299);
-  expect(nav.replace).not.toHaveBeenCalled();
-  wait(1);
-  expect(nav.replace.mock.calls).toEqual([["?active=true&search=caf%C3%A9", { scroll: false }]]);
+  await wait(200);
+  type("café ");
+  await wait(299);
+  expect(updated).not.toHaveBeenCalled();
+  await wait(50);
+  expect(urls()).toEqual([["?active=true&search=café", "replace"]]);
+  expect(screen.getByLabelText("Buscar")).toHaveValue("café "); // the space may be the start of another word
 });
 
-it("keeps what was typed while the previous result arrives", () => {
-  const { rerender } = render(toolbar);
-  type("ca");
-  wait(300);
-  type("caf");
-  nav.query = "search=ca";
-  rerender(<ListToolbar searchLabel="Buscar" filters={filters} />);
-  expect(screen.getByLabelText("Buscar")).toHaveValue("caf");
+it("filters as soon as an option is chosen", async () => {
+  render(toolbar("?page=3"));
+  fireEvent.change(screen.getByLabelText("Situação"), { target: { value: "true" } });
+  await wait(1);
+  expect(urls()).toEqual([["?active=true", "replace"]]);
 });
 
-it("follows the URL when the person goes back", () => {
-  nav.query = "search=novo";
-  const { rerender } = render(toolbar);
-  nav.query = "search=antigo";
-  rerender(<ListToolbar searchLabel="Buscar" filters={filters} />);
+it("follows the URL when the person goes back", async () => {
+  const { rerender } = render(toolbar("?search=novo"));
+  rerender(toolbar("?search=antigo"));
+  await wait(1);
   expect(screen.getByLabelText("Buscar")).toHaveValue("antigo");
 });
 
-it("clears everything, and only offers it when there is something to clear", () => {
-  const { unmount } = render(toolbar);
+it("clears everything, and only offers it when there is something to clear", async () => {
+  const { unmount } = render(toolbar(""));
   expect(screen.queryByRole("button", { name: "Limpar" })).toBeNull();
   unmount();
-  nav.query = "search=a&active=true&page=2";
-  render(toolbar);
+
+  render(toolbar("?search=a&active=true&page=2&pageSize=50"));
   fireEvent.click(screen.getByRole("button", { name: "Limpar" }));
-  expect(nav.replace).toHaveBeenCalledWith("/items", { scroll: false });
+  await wait(1);
+  expect(urls()).toEqual([["?pageSize=50", "replace"]]);
 });

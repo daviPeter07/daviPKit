@@ -58,7 +58,8 @@ Run the tests of each layer before you go to the next.
 
 **Screen**
 - If the project has `components/kit`, build the screen with those pieces: they already do most of this list.
-- The list keeps search, filters and page in the URL.
+- The list keeps search, filters, page and page size in the URL, with the same names that the API uses.
+- After a change, the list shows it: invalidate or reload what is in the cache.
 - Four states: loading, empty (with the button to create the first one), error (with a way to try again) and with data.
 - The form shows the error next to the field, including those that come from the API, and does not lose what was typed.
 - The save button is disabled while it saves. Deleting asks for confirmation and names the record.

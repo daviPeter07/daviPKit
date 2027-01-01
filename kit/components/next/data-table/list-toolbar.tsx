@@ -1,58 +1,45 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useState, useTransition } from "react";
+import { useQueryStates } from "nuqs";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { listHref } from "./list-query";
+import type { Filter, ListParams } from "./list-params";
 
-export type Filter = {
-  name: string;
-  label: string;
-  /** Without the option that shows everything, which is added first. */
-  options: { value: string; label: string }[];
-};
+type Props = { params: ListParams; searchLabel: string; filters?: Filter[] };
 
 /** Search and filters of a list. They live in the URL. Put it inside a `<Suspense>`. */
-export function ListToolbar({ searchLabel, filters = [] }: { searchLabel: string; filters?: Filter[] }) {
+export function ListToolbar({ params, searchLabel, filters = [] }: Props) {
   const id = useId();
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const [pending, startTransition] = useTransition();
+  const [query, setQuery] = useQueryStates(params);
+  const values: Record<string, unknown> = query;
 
-  const urlSearch = params.get("search") ?? "";
-  const [text, setText] = useState(urlSearch);
-  const [sent, setSent] = useState(urlSearch);
-  const [seen, setSeen] = useState(urlSearch);
-  // The URL changed from outside, such as with the back button. A result of
-  // what was typed here must not replace what was typed since.
-  if (urlSearch !== seen) {
-    setSeen(urlSearch);
-    if (urlSearch !== sent && !pending) setText(urlSearch);
+  const [text, setText] = useState(query.search);
+  const [seen, setSeen] = useState(query.search);
+  // The URL changed from outside, such as with the back button.
+  if (query.search !== seen) {
+    setSeen(query.search);
+    if (query.search !== text.trim()) setText(query.search);
   }
 
-  function change(changes: Record<string, string>) {
-    if ("search" in changes) setSent(changes.search);
-    const query = listHref(new URLSearchParams(params), changes);
-    startTransition(() => router.replace(query === "?" ? pathname : query, { scroll: false }));
-  }
+  // Any change goes back to page 1, and does not fill the browser history.
+  const change = (changes: Record<string, string | null>) => setQuery({ ...changes, page: null });
 
   useEffect(() => {
     const search = text.trim();
-    if (search === urlSearch) return;
+    if (search === query.search) return;
     const timer = setTimeout(() => change({ search }), 300);
     return () => clearTimeout(timer);
     // Only typing starts the wait.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
 
-  const dirty = text !== "" || filters.some((filter) => params.get(filter.name));
+  const dirty = text !== "" || filters.some((filter) => values[filter.name]);
 
   return (
-    <div role="search" aria-busy={pending} className="flex flex-wrap items-end gap-3">
+    <div role="search" className="flex flex-wrap items-end gap-3">
       <div className="flex min-w-48 flex-1 flex-col gap-1.5">
         <Label htmlFor={`${id}-search`}>{searchLabel}</Label>
         <Input
@@ -69,8 +56,8 @@ export function ListToolbar({ searchLabel, filters = [] }: { searchLabel: string
           <Label htmlFor={`${id}-${filter.name}`}>{filter.label}</Label>
           <NativeSelect
             id={`${id}-${filter.name}`}
-            value={params.get(filter.name) ?? ""}
-            onChange={(event) => change({ [filter.name]: event.target.value })}
+            value={String(values[filter.name] ?? "")}
+            onChange={(event) => change({ [filter.name]: event.target.value || null })}
           >
             <NativeSelectOption value="">Todos</NativeSelectOption>
             {filter.options.map((option) => (
@@ -86,7 +73,7 @@ export function ListToolbar({ searchLabel, filters = [] }: { searchLabel: string
           variant="ghost"
           onClick={() => {
             setText("");
-            change(Object.fromEntries(["search", ...filters.map((filter) => filter.name)].map((name) => [name, ""])));
+            change(Object.fromEntries(["search", ...filters.map((filter) => filter.name)].map((name) => [name, null])));
           }}
         >
           Limpar

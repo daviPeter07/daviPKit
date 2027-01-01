@@ -44,7 +44,7 @@ func TestAddComponentInsideApps(t *testing.T) {
 		"apps/web/src/components/ui/table.tsx": "",
 	})
 	next := addComponent(t, "data-table", "record-form", "--dir", root)
-	want := []string{"cd apps/web", "npx shadcn@4 add button empty input label native-select skeleton", "npm install zod@4"}
+	want := []string{"cd apps/web", "npx shadcn@4 add button empty input label native-select skeleton", "npm install lucide-react nuqs@2 zod@4"}
 	if !reflect.DeepEqual(next, want) {
 		t.Errorf("next = %q", next)
 	}

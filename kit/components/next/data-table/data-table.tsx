@@ -1,8 +1,11 @@
-import Link from "next/link";
+"use client";
+
+import { useQueryStates } from "nuqs";
 import type { ReactNode } from "react";
-import { buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { type ListQuery, listHref, toSearchParams } from "./list-query";
+import type { ListParams } from "./list-params";
+import { Pagination } from "./pagination";
 import { EmptyState } from "./states";
 
 export type Column<T> = {
@@ -17,28 +20,29 @@ export type Column<T> = {
 type Props<T> = {
   /** What the table lists, for who uses a screen reader. */
   caption: string;
+  params: ListParams;
   columns: Column<T>[];
   rows: T[];
   rowKey: (row: T) => string;
-  query: ListQuery<string>;
-  pageSize: number;
   total: number;
+  /** The rows are still the ones of the previous page or search. */
+  updating?: boolean;
   /** Shown when nothing was registered yet. */
   empty: ReactNode;
 };
 
-/** One page of a list, with the links to the others. Renders on the server. */
-export function DataTable<T>({ caption, columns, rows, rowKey, query, pageSize, total, empty }: Props<T>) {
-  const filtered = query.search !== "" || Object.keys(query.filters).length > 0;
-  if (total === 0 && !filtered) return empty;
+/** One page of a list, and the way to the others. */
+export function DataTable<T>({ caption, params, columns, rows, rowKey, total, updating = false, empty }: Props<T>) {
+  const [{ page, pageSize, ...rest }, setQuery] = useQueryStates(params);
+  const filtered = Object.values(rest).some(Boolean);
+  if (total === 0 && !filtered && !updating) return empty;
 
-  const params = toSearchParams(query);
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
   const className = (column: Column<T>) =>
     [column.align === "right" && "text-right tabular-nums", column.secondary && "hidden sm:table-cell"].filter(Boolean).join(" ");
 
   return (
-    <div className="flex flex-col gap-4">
+    <div aria-busy={updating} className={`flex flex-col gap-4 transition-opacity ${updating ? "opacity-60" : ""}`}>
       {rows.length > 0 ? (
         <div className="rounded-lg border">
           <Table>
@@ -65,40 +69,20 @@ export function DataTable<T>({ caption, columns, rows, rowKey, query, pageSize, 
             </TableBody>
           </Table>
         </div>
-      ) : total > 0 ? (
+      ) : total > 0 && page > lastPage ? (
         <EmptyState
           title="Esta página não existe mais"
           description="A lista ficou menor."
           action={
-            <Link href={listHref(params, { page: String(lastPage) })} className={buttonVariants({ variant: "outline" })}>
+            <Button variant="outline" onClick={() => setQuery({ page: lastPage })}>
               Ir para a última página
-            </Link>
+            </Button>
           }
         />
       ) : (
         <EmptyState title="Nada encontrado" description="Tente outra busca ou limpe os filtros." />
       )}
-
-      {total > 0 && (
-        <nav aria-label="Páginas" className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
-          <p role="status">
-            {total.toLocaleString("pt-BR")} no total, página {query.page} de {lastPage}
-          </p>
-          <div className="flex gap-2">
-            <PageLink params={params} page={query.page - 1} lastPage={lastPage} label="Anterior" />
-            <PageLink params={params} page={query.page + 1} lastPage={lastPage} label="Próxima" />
-          </div>
-        </nav>
-      )}
+      {total > 0 && <Pagination params={params} total={total} />}
     </div>
-  );
-}
-
-function PageLink({ params, page, lastPage, label }: { params: URLSearchParams; page: number; lastPage: number; label: string }) {
-  if (page < 1 || page > lastPage) return null;
-  return (
-    <Link href={listHref(params, { page: String(page) })} className={buttonVariants({ variant: "outline", size: "sm" })}>
-      {label}
-    </Link>
   );
 }

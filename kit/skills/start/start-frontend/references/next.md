@@ -74,7 +74,7 @@ Vitest does not render async Server Components. Test the function that loads the
 
 - The installed version ships its own documentation in `node_modules/next/dist/docs/`. Read the page about what you are going to use before you write it.
 - Components are Server Components by default. Add `"use client"` only to the smallest part that needs state or events.
-- Page, filters and order of a list live in the URL (`searchParams`).
+- Page, filters and order of a list live in the URL, with nuqs. React Query keeps the pages that were already seen.
 
 ## Check
 

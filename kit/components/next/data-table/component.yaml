@@ -1,3 +1,5 @@
-description: List with search, filters and pages in the URL.
+description: List with search, filters, numbered pages and page size in the URL.
 shadcn: [button, input, label, native-select, table]
 needs: [states]
+npm: [nuqs@2, lucide-react]
+note: "O layout precisa estar dentro de <NuqsAdapter>, de nuqs/adapters/next/app."

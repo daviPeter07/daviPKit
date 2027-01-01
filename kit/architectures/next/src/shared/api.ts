@@ -4,8 +4,6 @@ import { notFound, redirect } from "next/navigation";
 
 const API_URL = process.env.API_URL ?? "http://localhost:3001";
 
-export type Page<T> = { items: T[]; page: number; pageSize: number; total: number };
-
 /** Reads from the API on the server, as the user of the current request. */
 export async function apiGet<T>(path: string): Promise<T> {
   const cookie = (await cookies()).toString();

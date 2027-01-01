@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
@@ -9,7 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { NativeSelectOption } from "@/components/ui/native-select";
 import { moneyToInput, parseMoney } from "@/shared/money";
 import { send } from "@/shared/problem";
-import type { Product } from "./products";
+import { type Product, productsKey } from "./product-queries";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(120),
@@ -23,11 +24,13 @@ const schema = z.object({
 /** Creates a product or, when it receives one, edits it. */
 export function ProductForm({ product }: { product?: Product }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const path = product ? `/api/products/${product.id}` : "/api/products";
 
   function close() {
+    queryClient.invalidateQueries({ queryKey: productsKey });
     router.push("/products");
-    router.refresh(); // the list may be in memory, from before the change
+    router.refresh(); // the edit page was read on the server and may be in memory
   }
 
   return (

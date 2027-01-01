@@ -16,12 +16,24 @@ A list that lives in the URL: reloading, going back and sharing the link keep se
 
 - Search waits 300 ms after the last key, and does not lose what is typed while results arrive.
 - A filter applies as soon as it is chosen. "Limpar" appears only when there is something to clear.
-- Changing the search or a filter goes back to page 1. Changing the page keeps both.
+- Changing the search, a filter or the page size goes back to page 1. Changing the page keeps the rest.
 - Typing does not fill the browser history. Changing the page does.
 - Invalid values in the URL fall back to the default instead of breaking the page.
 - Columns marked as secondary disappear on narrow screens. Numbers align to the right.
-- Shows the total and "página X de Y". A page beyond the last offers the way back to the last one.
+- Below the table: "Mostrando 21 a 40 de 46", "Itens por página" (10, 20, 50 or 100) and the page buttons.
+- The buttons are previous, next and up to 7 numbers: the first, the last and the ones around the current, with "…" in the gaps. With a single page there are no buttons. The current one has `aria-current="page"`.
+- A page beyond the last offers the way back to the last one.
+- The previous rows stay, dimmed, while the next ones arrive. A page that was seen less than 30 seconds ago opens without asking the API.
+- After creating, changing or deleting a record, every list of that module asks the API again.
 - No result with a search or filter and an empty register are different messages.
+
+The URL and the API use the same names: `page` (starts at 1), `pageSize`, `search` and one for each filter. Defaults do not appear in the URL. Each framework does it with its own tools:
+
+| | URL | Cache |
+| --- | --- | --- |
+| Next.js | nuqs | TanStack Query for React |
+| Vue | `route.query` and `router.push` or `replace` | TanStack Query for Vue |
+| Angular | query params of the Router, read as signals | TanStack Query for Angular |
 
 ## app-shell
 

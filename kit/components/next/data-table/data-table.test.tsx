@@ -1,44 +1,47 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { expect, it } from "vitest";
 import { DataTable } from "./data-table";
-import type { ListQuery } from "./list-query";
+import { listParams } from "./list-params";
 
-const show = (query: Partial<ListQuery<string>>, rows: string[], total: number) =>
+const params = listParams([{ name: "active", label: "Situação", options: [{ value: "true", label: "Ativos" }] }]);
+
+const show = (url: string, rows: string[], total: number) =>
   render(
-    <DataTable
-      caption="Itens"
-      columns={[{ header: "Nome", cell: (row: string) => row }]}
-      rows={rows}
-      rowKey={(row) => row}
-      query={{ page: 1, search: "", filters: {}, ...query }}
-      pageSize={2}
-      total={total}
-      empty={<p>Cadastre o primeiro</p>}
-    />,
+    <NuqsTestingAdapter searchParams={url} hasMemory rateLimitFactor={0}>
+      <DataTable
+        caption="Itens"
+        params={params}
+        columns={[{ header: "Nome", cell: (row) => row }]}
+        rows={rows}
+        rowKey={(row) => row}
+        total={total}
+        empty={<p>Cadastre o primeiro</p>}
+      />
+    </NuqsTestingAdapter>,
   );
 
-it("links to the other pages and keeps the search", () => {
-  show({ page: 2, search: "a", filters: { active: "true" } }, ["a1"], 5);
+it("shows the rows, with a name for who cannot see the table", () => {
+  show("", ["a1", "a2"], 2);
   expect(screen.getByRole("table", { name: "Itens" })).toBeVisible();
-  expect(screen.getByRole("status")).toHaveTextContent("5 no total, página 2 de 3");
-  expect(screen.getByRole("link", { name: "Anterior" })).toHaveAttribute("href", "?search=a&active=true");
-  expect(screen.getByRole("link", { name: "Próxima" })).toHaveAttribute("href", "?search=a&active=true&page=3");
+  expect(screen.getByRole("cell", { name: "a2" })).toBeVisible();
+  expect(screen.queryByRole("navigation")).toBeNull(); // there is only one page
 });
 
-it("does not offer pages that do not exist", () => {
-  show({}, ["a"], 1);
-  expect(screen.queryByRole("link")).toBeNull();
-});
-
-it("tells an empty register from a search with no result", () => {
-  const { unmount } = show({}, [], 0);
+it("tells an empty register from a search or filter with no result", () => {
+  show("", [], 0).unmount();
+  for (const url of ["?search=x", "?active=true"]) {
+    const { unmount } = show(url, [], 0);
+    expect(screen.getByText("Nada encontrado")).toBeVisible();
+    unmount();
+  }
+  show("?pageSize=50", [], 0);
   expect(screen.getByText("Cadastre o primeiro")).toBeVisible();
-  unmount();
-  show({ search: "x" }, [], 0);
-  expect(screen.getByText("Nada encontrado")).toBeVisible();
 });
 
-it("offers the way back from a page beyond the last", () => {
-  show({ page: 9 }, [], 5);
-  expect(screen.getByRole("link", { name: "Ir para a última página" })).toHaveAttribute("href", "?page=3");
+it("offers the way back from a page beyond the last", async () => {
+  show("?page=9", [], 45);
+  expect(screen.getByRole("status")).toHaveTextContent("45 no total");
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Ir para a última página" })));
+  expect(screen.getByRole("button", { name: "Página 3" })).toHaveAttribute("aria-current", "page");
 });
