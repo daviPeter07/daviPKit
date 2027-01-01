@@ -22,6 +22,7 @@ type manifest struct {
 type entry struct {
 	Type string `json:"type"`
 	Name string `json:"name"`
+	Dir  string `json:"dir,omitempty"` // where a component went
 }
 
 func readManifest(root string) (*manifest, []byte, error) {
@@ -38,11 +39,20 @@ func readManifest(root string) (*manifest, []byte, error) {
 	return m, data, nil
 }
 
-func (m *manifest) add(it catalog.Item) {
-	e := entry{it.Type, it.Name}
-	if !slices.Contains(m.Items, e) {
+func (m *manifest) add(it catalog.Item, components string) {
+	e := entry{Type: it.Type, Name: it.Name}
+	if it.Type == "component" {
+		e.Dir = components
+	}
+	if i := m.find(it); i >= 0 {
+		m.Items[i] = e
+	} else {
 		m.Items = append(m.Items, e)
 	}
+}
+
+func (m *manifest) find(it catalog.Item) int {
+	return slices.IndexFunc(m.Items, func(e entry) bool { return e.Type == it.Type && e.Name == it.Name })
 }
 
 // keepInstalled drops the items that were deleted from the project and returns
@@ -52,11 +62,12 @@ func (m *manifest) keepInstalled(root string, cat *catalog.Catalog, planned []Fi
 	var kept []entry
 	var items []catalog.Item
 	for _, it := range cat.Items {
-		e := entry{it.Type, it.Name}
-		if !slices.Contains(m.Items, e) {
+		i := m.find(it)
+		if i < 0 {
 			continue
 		}
-		found, err := installed(root, it, planned)
+		e := m.Items[i]
+		found, err := installed(root, it, e.Dir, planned)
 		if err != nil {
 			return nil, err
 		}
@@ -71,9 +82,9 @@ func (m *manifest) keepInstalled(root string, cat *catalog.Catalog, planned []Fi
 	return items, nil
 }
 
-func installed(root string, it catalog.Item, planned []File) (bool, error) {
+func installed(root string, it catalog.Item, components string, planned []File) (bool, error) {
 	// Every agent, because the choice may have changed since the item was added.
-	for _, dir := range targets(it, AgentNames) {
+	for _, dir := range targets(it, AgentNames, components) {
 		path := dir + "/" + it.Files[0].Name
 		if slices.ContainsFunc(planned, func(f File) bool { return f.Path == path }) {
 			return true, nil

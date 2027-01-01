@@ -6,7 +6,7 @@ import (
 	"io/fs"
 )
 
-//go:embed rules skills all:architectures
+//go:embed rules skills components all:architectures
 var FS embed.FS
 
 // Architecture returns the files that go on top of a project made by the

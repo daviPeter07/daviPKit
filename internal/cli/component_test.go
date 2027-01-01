@@ -1,0 +1,93 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func web(t *testing.T, files map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	for name, content := range files {
+		p := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+func addComponent(t *testing.T, args ...string) []string {
+	t.Helper()
+	out, err := run(append([]string{"add", "component", "--json"}, args...)...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct{ Next []string }
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("%v in %s", err, out)
+	}
+	return got.Next
+}
+
+func TestAddComponentInsideApps(t *testing.T) {
+	root := web(t, map[string]string{
+		"apps/api/package.json":                `{"dependencies":{"@nestjs/core":"12"}}`,
+		"apps/web/package.json":                `{"dependencies":{"next":"16"}}`,
+		"apps/web/src/components/ui/table.tsx": "",
+	})
+	next := addComponent(t, "data-table", "record-form", "--dir", root)
+	want := []string{"cd apps/web", "npx shadcn@4 add button empty input label native-select skeleton", "npm install zod@4"}
+	if !reflect.DeepEqual(next, want) {
+		t.Errorf("next = %q", next)
+	}
+	for _, f := range []string{"data-table.tsx", "states.tsx", "record-form.tsx"} { // the table needs the states
+		if _, err := os.Stat(filepath.Join(root, "apps/web/src/components/kit", f)); err != nil {
+			t.Error(err)
+		}
+	}
+	// Adding something else later keeps the components in the list of the project.
+	if _, err := run("add", "rule", "money", "--dir", root); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, ".dpkit.json"))
+	if err != nil || !strings.Contains(string(data), `"dir": "apps/web/src/components/kit"`) || !strings.Contains(string(data), "next/states") {
+		t.Errorf("%v in %s", err, data)
+	}
+}
+
+func TestAddComponentWithNothingMissing(t *testing.T) {
+	root := web(t, map[string]string{
+		"package.json":                   `{"dependencies":{"next":"16"}}`,
+		"components/ui/alert-dialog.tsx": "", "components/ui/button.tsx": "",
+	})
+	if next := addComponent(t, "confirm-delete", "--dir", root); len(next) != 0 {
+		t.Errorf("next = %q", next)
+	}
+	if _, err := os.Stat(filepath.Join(root, "components/kit/confirm-delete.tsx")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestAddComponentErrors(t *testing.T) {
+	for want, files := range map[string]map[string]string{
+		"não encontrei um front":         {"README.md": ""},
+		"ainda não tem componentes para": {"package.json": `{"dependencies":{"vue":"3"}}`},
+		"há mais de um front":            {"apps/a/package.json": `{"dependencies":{"next":"16"}}`, "apps/b/package.json": `{"dependencies":{"next":"16"}}`},
+	} {
+		root := web(t, files)
+		if _, err := run("add", "component", "data-table", "--dir", root); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %v, want %q", err, want)
+		}
+		if _, err := os.Stat(filepath.Join(root, ".dpkit.json")); err == nil {
+			t.Errorf("%s: something was written", want)
+		}
+	}
+}

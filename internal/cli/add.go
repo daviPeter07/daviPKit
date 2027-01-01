@@ -25,8 +25,9 @@ func newAdd(version string) *cobra.Command {
 		Long: "Adiciona itens do kit ao projeto atual.\n\n" +
 			"O nome pode ser um grupo inteiro (general) ou um item só (management/money).\n" +
 			"As rules vão para .claude/rules e entram na lista do AGENTS.md.\n" +
-			"As skills vão para a pasta de skills de cada agente.",
-		Example:               "  dp add rule general\n  dp add rule management/money --dry-run\n  dp add skill new-module --agents claude,codex",
+			"As skills vão para a pasta de skills de cada agente.\n" +
+			"Os componentes vão para components/kit, dentro do front do projeto.",
+		Example:               "  dp add rule general\n  dp add rule management/money --dry-run\n  dp add skill new-module --agents claude,codex\n  dp add component data-table",
 		DisableFlagsInUseLine: true,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) < 2 {
@@ -46,9 +47,27 @@ func newAdd(version string) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			root, err := projectRoot(dir)
+			if err != nil {
+				return err
+			}
+			var front install.Front
+			if typ == "component" {
+				if front, err = install.FindFront(root); err != nil {
+					return err
+				}
+				if len(cat.Find(typ, front.Name)) == 0 {
+					return fmt.Errorf("o kit ainda não tem componentes para %s", front.Name)
+				}
+				opt.Components = front.Components()
+			}
 			var items []catalog.Item
 			for _, name := range args[1:] {
 				found := cat.Find(typ, name)
+				if typ == "component" {
+					// The same piece exists for more than one front.
+					found = slices.DeleteFunc(found, func(it catalog.Item) bool { return it.Group != front.Name })
+				}
 				if len(found) == 0 {
 					return fmt.Errorf("não encontrei %q, veja os nomes com: dp list", name)
 				}
@@ -58,18 +77,28 @@ func newAdd(version string) *cobra.Command {
 					}
 				}
 			}
-			root, err := projectRoot(dir)
-			if err != nil {
-				return err
-			}
+			items = cat.WithNeeds(items)
 			res, err := install.Add(root, version, cat, items, opt)
 			if err != nil {
 				return err
 			}
+			next := []string{}
+			if typ == "component" {
+				next = missing(root, front, items)
+			}
 			if asJSON {
-				return printJSON(cmd.OutOrStdout(), res)
+				return printJSON(cmd.OutOrStdout(), struct {
+					install.Result
+					Next []string `json:"next"` // commands still to run
+				}{res, next})
 			}
 			printResult(cmd.OutOrStdout(), res)
+			if len(next) > 0 {
+				fmt.Fprintln(cmd.OutOrStdout(), "\nFalta instalar o que eles usam:")
+				for _, c := range next {
+					fmt.Fprintln(cmd.OutOrStdout(), "  "+c)
+				}
+			}
 			return nil
 		},
 	}
@@ -129,4 +158,30 @@ func printResult(w io.Writer, res install.Result) {
 	if res.DryRun {
 		fmt.Fprintln(w, "\nNada foi gravado, porque você usou --dry-run.")
 	}
+}
+
+// missing returns the commands that install what the components use and the app
+// does not have. dp does not run them: they download code from elsewhere.
+func missing(root string, front install.Front, items []catalog.Item) []string {
+	var base, packages []string
+	for _, it := range items {
+		base = append(base, it.Shadcn...)
+		packages = append(packages, it.NPM...)
+	}
+	var commands []string
+	if front.Dir != "." {
+		commands = append(commands, "cd "+front.Dir)
+	}
+	slices.Sort(base)
+	if base = front.MissingBase(root, slices.Compact(base)); len(base) > 0 {
+		commands = append(commands, "npx shadcn@4 add "+strings.Join(base, " "))
+	}
+	slices.Sort(packages)
+	if packages = front.MissingPackages(slices.Compact(packages)); len(packages) > 0 {
+		commands = append(commands, "npm install "+strings.Join(packages, " "))
+	}
+	if len(commands) == 1 && front.Dir != "." {
+		return []string{}
+	}
+	return commands
 }

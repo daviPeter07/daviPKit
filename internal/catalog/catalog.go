@@ -19,6 +19,11 @@ type Item struct {
 	Description string   `json:"description"`
 	Paths       []string `json:"paths,omitempty"` // files a rule applies to; empty means always
 	Files       []File   `json:"-"`
+
+	// Only for components.
+	Shadcn []string `json:"shadcn,omitempty"` // components of the base that it uses
+	NPM    []string `json:"npm,omitempty"`    // packages that it uses
+	Needs  []string `json:"needs,omitempty"`  // other components of the kit, by short name
 }
 
 // File is one file of an item. Its name is relative to where the item goes:
@@ -41,7 +46,7 @@ type Catalog struct {
 // Load reads every item in fsys, sorted by type and name.
 func Load(fsys fs.FS) (*Catalog, error) {
 	c := &Catalog{}
-	for _, load := range []func(fs.FS) ([]Item, error){loadRules, loadSkills} {
+	for _, load := range []func(fs.FS) ([]Item, error){loadRules, loadSkills, loadComponents} {
 		items, err := load(fsys)
 		if err != nil {
 			return nil, err
@@ -119,6 +124,53 @@ func loadSkills(fsys fs.FS) ([]Item, error) {
 	return items, nil
 }
 
+// loadComponents reads components/<front>/<name>/component.yaml and the files
+// next to it. The group of a component is the front.
+func loadComponents(fsys fs.FS) ([]Item, error) {
+	paths, err := fs.Glob(fsys, "components/*/*/component.yaml")
+	if err != nil {
+		return nil, err
+	}
+	var items []Item
+	for _, p := range paths {
+		dir := path.Dir(p)
+		name := strings.TrimPrefix(dir, "components/")
+		group, _, _ := strings.Cut(name, "/")
+		content, err := readLF(fsys, p)
+		if err != nil {
+			return nil, err
+		}
+		var meta struct {
+			Description        string
+			Shadcn, NPM, Needs []string
+		}
+		if err := yaml.Unmarshal(content, &meta); err != nil {
+			return nil, fmt.Errorf("%s: %w", p, err)
+		}
+		if meta.Description == "" {
+			return nil, fmt.Errorf("%s: falta description", p)
+		}
+		item := Item{Type: "component", Name: name, Group: group, Description: meta.Description,
+			Shadcn: meta.Shadcn, NPM: meta.NPM, Needs: meta.Needs}
+		files, err := fs.ReadDir(fsys, dir)
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range files {
+			if f.Name() == "component.yaml" {
+				continue
+			}
+			content, err := readLF(fsys, dir+"/"+f.Name())
+			if err != nil {
+				return nil, err
+			}
+			item.Files = append(item.Files, File{Name: f.Name(), Content: content})
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
 func readLF(fsys fs.FS, name string) ([]byte, error) {
 	b, err := fs.ReadFile(fsys, name)
 	return bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")), err
@@ -160,4 +212,28 @@ func (c *Catalog) Find(typ, name string) []Item {
 		}
 	}
 	return found
+}
+
+// WithNeeds adds to items the components that they use, and returns everything once.
+func (c *Catalog) WithNeeds(items []Item) []Item {
+	var all []Item
+	seen := map[string]bool{}
+	var add func(Item)
+	add = func(it Item) {
+		if key := it.Type + " " + it.Name; !seen[key] {
+			seen[key] = true
+			all = append(all, it)
+		}
+		for _, short := range it.Needs {
+			for _, need := range c.Find(it.Type, it.Group+"/"+short) {
+				if !seen[need.Type+" "+need.Name] {
+					add(need)
+				}
+			}
+		}
+	}
+	for _, it := range items {
+		add(it)
+	}
+	return all
 }
