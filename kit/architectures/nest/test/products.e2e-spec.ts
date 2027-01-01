@@ -1,0 +1,49 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../src/app.module.js';
+import { setupApp } from '../src/app.setup.js';
+import { PrismaService } from '../src/shared/prisma.service.js';
+
+describe('products', () => {
+  let app: INestApplication;
+  const api = () => request(app.getHttpServer());
+  const create = (name: string, price = '10.50') => api().post('/api/products').send({ name, price });
+
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = setupApp(module.createNestApplication());
+    await app.init();
+  });
+  beforeEach(() => app.get(PrismaService).product.deleteMany());
+  afterAll(() => app.close());
+
+  it('creates a product and finds it by part of the name', async () => {
+    await create('Café').expect(201);
+    await create('Chá').expect(201);
+    const { body } = await api().get('/api/products').query({ search: 'caf' }).expect(200);
+    expect(body).toMatchObject({ page: 1, pageSize: 20, total: 1, items: [{ name: 'Café', price: '10.50' }] });
+  });
+
+  it('explains which field is invalid', async () => {
+    const { body } = await create('', '1,5').expect(422).expect('content-type', /application\/problem\+json/);
+    expect(body.errors.map((e: { field: string }) => e.field)).toEqual(['name', 'price']);
+  });
+
+  it('refuses two products with the same name, even at the same time', async () => {
+    const [a, b] = await Promise.all([create('Café'), create('Café')]);
+    expect(new Set([a.status, b.status])).toEqual(new Set([201, 409]));
+  });
+
+  it('updates only what was sent', async () => {
+    const { body: product } = await create('Café');
+    const { body } = await api().patch(`/api/products/${product.id}`).send({ price: '12' }).expect(200);
+    expect(body).toMatchObject({ name: 'Café', price: '12.00' });
+  });
+
+  it('deletes', async () => {
+    const { body: product } = await create('Café');
+    await api().delete(`/api/products/${product.id}`).expect(204);
+    await api().get(`/api/products/${product.id}`).expect(404);
+  });
+});
