@@ -124,7 +124,7 @@ func TestShippedKit(t *testing.T) {
 			}
 		}
 	}
-	want := map[string]int{"component/next": 5, "component/vue": 5, "rule/general": 5, "rule/management": 7, "skill/project": 1, "skill/start": 3}
+	want := map[string]int{"component/angular": 5, "component/next": 5, "component/vue": 5, "rule/general": 5, "rule/management": 7, "skill/project": 1, "skill/start": 3}
 	if !maps.Equal(groups, want) {
 		t.Errorf("groups = %v, want %v", groups, want)
 	}

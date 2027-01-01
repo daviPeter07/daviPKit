@@ -1,0 +1,2 @@
+description: Loading, empty and error states of a screen.
+shadcn: [button, empty, skeleton]
