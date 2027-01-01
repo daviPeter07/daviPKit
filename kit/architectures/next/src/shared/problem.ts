@@ -1,3 +1,5 @@
+import { fullLoad } from "./full-load";
+
 /** The format of every error of the API (RFC 9457). */
 type Problem = { detail?: string; errors?: { field: string; message: string }[] };
 
@@ -14,6 +16,8 @@ export async function send(method: "POST" | "PATCH" | "DELETE", path: string, bo
       body: JSON.stringify(body),
     });
     if (response.ok) return null;
+    // The session ended. The login itself also answers 401, and there it is an error to show.
+    if (response.status === 401 && window.location.pathname !== "/login") fullLoad("/login");
     const problem: Problem = await response.json();
     const fields = Object.fromEntries((problem.errors ?? []).map((error) => [error.field, error.message]));
     return { form: problem.errors ? undefined : (problem.detail ?? UNAVAILABLE), fields };
