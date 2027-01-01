@@ -1,0 +1,4 @@
+description: List with search, filters, numbered pages and page size in the URL.
+shadcn: [button, input, label, native-select, table]
+needs: [states]
+npm: [vue-router, '@lucide/vue']
