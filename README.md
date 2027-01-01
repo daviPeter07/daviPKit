@@ -32,6 +32,14 @@ Meu kit para começar e evoluir projetos. Com o executável `dp`, você leva rul
 
 3. Abra um terminal novo e confira com `dp --version`.
 
+## Requisitos
+
+- Git
+- Node.js 24.15 ou mais novo
+- Docker, que roda o banco
+
+Se faltar algo para a stack escolhida, o `dp` avisa antes de criar o projeto.
+
 ## Criar um projeto
 
 ```sh
@@ -49,8 +57,6 @@ dp new estoque-facil --type management --front next --back nest --auth --agents 
 ```
 
 Sem `--auth`, o projeto vem sem login.
-
-Precisa do Git, do Node.js 22.18 ou mais novo e do Docker, que roda o banco. Com `--front angular`, o Node.js precisa ser o 22.22.3, o 24.15 ou um mais novo. Com `--back spring`, também do Java 21 ou mais novo. Com `--back fastapi`, do [uv](https://docs.astral.sh/uv), que instala o Python.
 
 ## Usar em um projeto que já existe
 
