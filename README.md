@@ -2,7 +2,7 @@
 
 Meu kit para começar e evoluir projetos. Com o executável `dp`, você leva rules, skills, componentes e bases de backend para qualquer projeto, prontos para usar com agentes de IA.
 
-> Em construção: por enquanto funcionam `dp list` e `dp add`, com as rules.
+> Em construção: por enquanto funcionam `dp list` e `dp add`, com as rules e as skills.
 
 ## Instalar
 
@@ -42,9 +42,12 @@ Dentro do projeto:
 dp list                        # mostra tudo o que o kit tem
 dp add rule general            # adiciona todas as rules gerais
 dp add rule management/money   # adiciona uma rule só
+dp add skill new-module        # adiciona uma skill
 ```
 
-As rules vão para `.claude/rules` e entram na lista do `AGENTS.md`, então funcionam no Claude Code e no Codex.
+**Rules** são normas que o agente segue sempre. Vão para `.claude/rules` e entram na lista do `AGENTS.md`.
+
+**Skills** são tarefas que o agente executa quando você pede, como "cria o módulo de clientes". Por padrão vão só para o Claude Code. Para incluir o Codex, use `--agents claude,codex` uma vez, e o projeto guarda a escolha.
 
 Se um arquivo do projeto estiver diferente do kit, ele é mantido. Use `--force` para trocar e `--dry-run` para só ver o que seria feito.
 
@@ -53,10 +56,11 @@ Se um arquivo do projeto estiver diferente do kit, ele é mantido. Use `--force`
 | Parte | Conteúdo | Situação |
 | --- | --- | --- |
 | Rules | Gerais e de sistemas de gestão | Pronto |
-| Skills | Início de projeto e módulo novo | A fazer |
-| Front | Next.js, Vue e Angular | A fazer |
-| Backend | NestJS, Spring Boot e FastAPI | A fazer |
+| Skills | `start-frontend`, `start-backend`, `start-database` e `new-module` | Pronto |
 | `dp new` | Projeto completo com login e PostgreSQL | A fazer |
+| Componentes | Next.js, Vue e Angular | A fazer |
+
+As skills atendem Next.js, Vue e Angular no front, e NestJS, Spring Boot e FastAPI no back.
 
 ## Contribuir
 

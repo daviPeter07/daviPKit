@@ -32,10 +32,11 @@ func New(version string) *cobra.Command {
 
 	root := &cobra.Command{
 		Use:   "dp",
-		Short: "Leva rules do daviPKit para os seus projetos",
-		Long:  "dp leva as rules do daviPKit para os seus projetos, prontas para agentes de IA.",
+		Short: "Leva rules e skills do daviPKit para os seus projetos",
+		Long:  "dp leva as rules e skills do daviPKit para os seus projetos, prontas para agentes de IA.",
 		Example: "  dp list\n" +
-			"  dp add rule general",
+			"  dp add rule general\n" +
+			"  dp add skill new-module",
 		Version:               version,
 		SilenceErrors:         true,
 		SilenceUsage:          true,
@@ -72,7 +73,7 @@ func printJSON(w io.Writer, v any) error {
 }
 
 // types are the kinds of item that the kit has today.
-var types = []string{"rule"}
+var types = []string{"rule", "skill"}
 
 func checkType(typ string) (string, error) {
 	for _, t := range types {

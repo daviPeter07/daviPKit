@@ -17,7 +17,7 @@ func newList() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:                   "list [opções]",
 		Short:                 "Mostra o que o kit tem",
-		Example:               "  dp list\n  dp list --group management",
+		Example:               "  dp list\n  dp list --type skill\n  dp list --group management",
 		DisableFlagsInUseLine: true,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 {
@@ -44,7 +44,7 @@ func newList() *cobra.Command {
 				}
 			}
 			if len(items) == 0 {
-				return fmt.Errorf("o grupo %q não existe, veja todos com: dp list", group)
+				return fmt.Errorf("não há nada no grupo %q com esse filtro, veja tudo com: dp list", group)
 			}
 			if asJSON {
 				return printJSON(cmd.OutOrStdout(), map[string]any{"items": items})
@@ -52,7 +52,7 @@ func newList() *cobra.Command {
 			w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 			fmt.Fprintln(w, "TIPO\tNOME\tDESCRIÇÃO")
 			for _, it := range items {
-				fmt.Fprintf(w, "%s\t%s\t%s\n", it.Type, it.Name, it.Description)
+				fmt.Fprintf(w, "%s\t%s\t%s\n", it.Type, it.Name, firstSentence(it.Description))
 			}
 			return w.Flush()
 		},
@@ -61,4 +61,13 @@ func newList() *cobra.Command {
 	cmd.Flags().StringVar(&group, "group", "", "mostra só um `grupo`, como general ou management")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "responde em JSON")
 	return cmd
+}
+
+// firstSentence keeps the list short: a skill also describes when agents use it.
+func firstSentence(s string) string {
+	first, _, more := strings.Cut(s, ". ")
+	if more {
+		first += "."
+	}
+	return first
 }

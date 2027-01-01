@@ -10,9 +10,13 @@ import (
 )
 
 var (
-	commits = catalog.Item{Type: "rule", Group: "general", Name: "general/commits", Description: "Commit rules", Content: []byte("# Commits\n")}
-	tests   = catalog.Item{Type: "rule", Group: "general", Name: "general/testing", Description: "Test rules", Paths: []string{"**/*.test.ts"}, Content: []byte("# Testing\n")}
-	all     = &catalog.Catalog{Items: []catalog.Item{commits, tests}}
+	commits = catalog.Item{Type: "rule", Group: "general", Name: "general/commits", Description: "Commit rules", Files: []catalog.File{{Name: "general/commits.md", Content: []byte("# Commits\n")}}}
+	tests   = catalog.Item{Type: "rule", Group: "general", Name: "general/testing", Description: "Test rules", Paths: []string{"**/*.test.ts"}, Files: []catalog.File{{Name: "general/testing.md", Content: []byte("# Testing\n")}}}
+	module  = catalog.Item{Type: "skill", Group: "project", Name: "project/new-module", Description: "Adds a module", Files: []catalog.File{
+		{Name: "SKILL.md", Content: []byte("# Module\n")},
+		{Name: "references/nest.md", Content: []byte("# Nest\n")},
+	}}
+	all = &catalog.Catalog{Items: []catalog.Item{commits, tests, module}}
 )
 
 const commitsPath = ".claude/rules/general/commits.md"
@@ -161,6 +165,7 @@ func TestRemovedRuleLeavesTheIndex(t *testing.T) {
 func TestAddStopsBeforeWriting(t *testing.T) {
 	for name, setup := range map[string]func(t *testing.T, root string){
 		"broken manifest": func(t *testing.T, root string) { put(t, root, ".dpkit.json", "{oops") },
+		"unknown agent":   func(t *testing.T, root string) { put(t, root, ".dpkit.json", `{"agents":["x"]}`) },
 		"unclosed block":  func(t *testing.T, root string) { put(t, root, "AGENTS.md", startMark+"\n") },
 		"folder in place": func(t *testing.T, root string) { put(t, root, commitsPath+"/x", "") },
 	} {
@@ -191,5 +196,45 @@ func TestFindRoot(t *testing.T) {
 	}
 	if got := FindRoot(sub); got != root {
 		t.Errorf("got %s, want %s", got, root)
+	}
+}
+
+func TestAddSkill(t *testing.T) {
+	root := t.TempDir()
+	add(t, root, Options{}, module)
+	if read(t, root, ".claude/skills/new-module/SKILL.md") != "# Module\n" || read(t, root, ".claude/skills/new-module/references/nest.md") != "# Nest\n" {
+		t.Error("wrong skill content")
+	}
+	for _, name := range []string{".agents", "AGENTS.md"} {
+		if _, err := os.Stat(filepath.Join(root, name)); err == nil {
+			t.Errorf("%s should not exist: only Claude Code was asked for, and there are no rules", name)
+		}
+	}
+}
+
+func TestAgentsAreRemembered(t *testing.T) {
+	root := t.TempDir()
+	add(t, root, Options{Agents: []string{"claude", "codex"}}, commits)
+	r := add(t, root, Options{}, module)
+	for _, dir := range []string{".claude", ".agents"} {
+		if action(r, dir+"/skills/new-module/SKILL.md") != Created {
+			t.Errorf("the skill is missing from %s: %+v", dir, r.Files)
+		}
+	}
+	add(t, root, Options{}, tests)
+	if m := read(t, root, ".dpkit.json"); !strings.Contains(m, "project/new-module") || !strings.Contains(m, `"codex"`) {
+		t.Errorf("adding a rule lost the skill or the agents: %s", m)
+	}
+}
+
+func TestRemovedSkillLeavesTheManifest(t *testing.T) {
+	root := t.TempDir()
+	add(t, root, Options{}, module)
+	if err := os.RemoveAll(filepath.Join(root, ".claude", "skills")); err != nil {
+		t.Fatal(err)
+	}
+	add(t, root, Options{}, commits)
+	if strings.Contains(read(t, root, ".dpkit.json"), "new-module") {
+		t.Error("a deleted skill is still listed")
 	}
 }

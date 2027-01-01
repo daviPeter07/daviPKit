@@ -14,8 +14,9 @@ const manifestFile = ".dpkit.json"
 
 // manifest records what came from the kit, and from which version.
 type manifest struct {
-	Version string  `json:"version"`
-	Items   []entry `json:"items"`
+	Version string   `json:"version"`
+	Agents  []string `json:"agents,omitempty"`
+	Items   []entry  `json:"items"`
 }
 
 type entry struct {
@@ -44,8 +45,9 @@ func (m *manifest) add(it catalog.Item) {
 	}
 }
 
-// keepInstalled drops the items whose file was deleted from the project and
-// returns the rest as the catalog describes them.
+// keepInstalled drops the items that were deleted from the project and returns
+// the rest as the catalog describes them. The first file of an item stands for
+// all of it.
 func (m *manifest) keepInstalled(root string, cat *catalog.Catalog, planned []File) ([]catalog.Item, error) {
 	var kept []entry
 	var items []catalog.Item
@@ -54,15 +56,12 @@ func (m *manifest) keepInstalled(root string, cat *catalog.Catalog, planned []Fi
 		if !slices.Contains(m.Items, e) {
 			continue
 		}
-		path := target(it)
-		if !slices.ContainsFunc(planned, func(f File) bool { return f.Path == path }) {
-			data, err := readFile(root, path)
-			if err != nil {
-				return nil, err
-			}
-			if data == nil {
-				continue
-			}
+		found, err := installed(root, it, planned)
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			continue
 		}
 		kept = append(kept, e)
 		items = append(items, it)
@@ -70,6 +69,20 @@ func (m *manifest) keepInstalled(root string, cat *catalog.Catalog, planned []Fi
 	slices.SortFunc(kept, func(a, b entry) int { return strings.Compare(a.Type+a.Name, b.Type+b.Name) })
 	m.Items = kept
 	return items, nil
+}
+
+func installed(root string, it catalog.Item, planned []File) (bool, error) {
+	// Every agent, because the choice may have changed since the item was added.
+	for _, dir := range targets(it, AgentNames) {
+		path := dir + "/" + it.Files[0].Name
+		if slices.ContainsFunc(planned, func(f File) bool { return f.Path == path }) {
+			return true, nil
+		}
+		if data, err := readFile(root, path); err != nil || data != nil {
+			return data != nil, err
+		}
+	}
+	return false, nil
 }
 
 func (m *manifest) plan(version string, old []byte) (File, error) {

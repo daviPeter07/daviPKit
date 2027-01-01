@@ -1,6 +1,9 @@
 package catalog
 
 import (
+	"bytes"
+	"maps"
+	"regexp"
 	"testing"
 	"testing/fstest"
 
@@ -41,6 +44,33 @@ func TestLoadRejectsRuleWithoutDescription(t *testing.T) {
 	}
 }
 
+func TestLoadReadsSkills(t *testing.T) {
+	c, err := Load(fstest.MapFS{
+		"skills/start/start-web/SKILL.md":           file("---\nname: start-web\ndescription: Starts a site. Use when asked.\n---\n\n# Start\n"),
+		"skills/start/start-web/references/next.md": file("# Next\r\n"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Items) != 1 {
+		t.Fatalf("got %d items, want 1", len(c.Items))
+	}
+	it := c.Items[0]
+	if it.Type != "skill" || it.Name != "start/start-web" || it.Short() != "start-web" || it.Group != "start" || len(it.Files) != 2 {
+		t.Errorf("unexpected item: %+v", it)
+	}
+	if f := it.Files[1]; f.Name != "references/next.md" || string(f.Content) != "# Next\n" {
+		t.Errorf("unexpected file: %+v", f)
+	}
+}
+
+func TestLoadRejectsSkillWithAnotherName(t *testing.T) {
+	_, err := Load(fstest.MapFS{"skills/start/start-web/SKILL.md": file("---\nname: web\ndescription: x\n---\n")})
+	if err == nil {
+		t.Error("agents ignore a skill whose name is not the folder name, want an error")
+	}
+}
+
 func TestFind(t *testing.T) {
 	c := &Catalog{Items: []Item{
 		{Type: "rule", Name: "general/commits", Group: "general"},
@@ -60,30 +90,42 @@ func TestFind(t *testing.T) {
 	}
 }
 
-// The kit that ships in the binary has to load and stay short enough to be read.
+var reference = regexp.MustCompile(`references/[a-z-]+\.md`)
+
+// The kit that ships in the binary has to load, stay short enough to be read
+// and point only to files that exist.
 func TestShippedKit(t *testing.T) {
 	c, err := Load(kit.FS)
 	if err != nil {
 		t.Fatal(err)
 	}
+	limit := map[string]int{"rule": 45, "skill": 250}
 	groups := map[string]int{}
 	for _, it := range c.Items {
-		groups[it.Group]++
-		if n := lines(it.Content); n > 45 {
-			t.Errorf("%s has %d lines, keep rules under 45", it.Name, n)
+		groups[it.Type+"/"+it.Group]++
+		names := map[string]bool{}
+		for _, f := range it.Files {
+			names[f.Name] = true
+			if n := bytes.Count(f.Content, []byte("\n")); n > limit[it.Type] {
+				t.Errorf("%s: %s has %d lines, the limit is %d", it.Name, f.Name, n, limit[it.Type])
+			}
+		}
+		if it.Type != "skill" {
+			continue
+		}
+		if len(it.Description) > 1024 {
+			t.Errorf("%s: the description has more than 1024 characters", it.Name)
+		}
+		for _, f := range it.Files {
+			for _, name := range reference.FindAllString(string(f.Content), -1) {
+				if !names[name] {
+					t.Errorf("%s: %s points to %s, which does not exist", it.Name, f.Name, name)
+				}
+			}
 		}
 	}
-	if groups["general"] != 5 || groups["management"] != 7 {
-		t.Errorf("unexpected groups: %v", groups)
+	want := map[string]int{"rule/general": 5, "rule/management": 7, "skill/project": 1, "skill/start": 3}
+	if !maps.Equal(groups, want) {
+		t.Errorf("groups = %v, want %v", groups, want)
 	}
-}
-
-func lines(b []byte) int {
-	n := 0
-	for _, c := range b {
-		if c == '\n' {
-			n++
-		}
-	}
-	return n
 }

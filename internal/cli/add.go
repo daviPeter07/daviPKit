@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -23,8 +24,9 @@ func newAdd(version string) *cobra.Command {
 		Short: "Adiciona itens do kit ao projeto atual",
 		Long: "Adiciona itens do kit ao projeto atual.\n\n" +
 			"O nome pode ser um grupo inteiro (general) ou um item só (management/money).\n" +
-			"As rules vão para .claude/rules e entram na lista do AGENTS.md.",
-		Example:               "  dp add rule general\n  dp add rule management/money --dry-run",
+			"As rules vão para .claude/rules e entram na lista do AGENTS.md.\n" +
+			"As skills vão para a pasta de skills de cada agente.",
+		Example:               "  dp add rule general\n  dp add rule management/money --dry-run\n  dp add skill new-module --agents claude,codex",
 		DisableFlagsInUseLine: true,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) < 2 {
@@ -37,6 +39,13 @@ func newAdd(version string) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			for _, a := range opt.Agents {
+				if !slices.Contains(install.AgentNames, a) {
+					return fmt.Errorf("o agente %q não existe, use: %s", a, strings.Join(install.AgentNames, ", "))
+				}
+			}
+			slices.Sort(opt.Agents)
+			opt.Agents = slices.Compact(opt.Agents)
 			cat, err := catalog.Load(kit.FS)
 			if err != nil {
 				return err
@@ -69,6 +78,7 @@ func newAdd(version string) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&opt.Force, "force", false, "sobrescreve arquivos diferentes dos do kit")
+	cmd.Flags().StringSliceVar(&opt.Agents, "agents", nil, "`agentes` que recebem as skills: claude, codex (padrão: os já usados no projeto, ou claude)")
 	cmd.Flags().BoolVar(&opt.DryRun, "dry-run", false, "só mostra o que seria feito")
 	cmd.Flags().StringVar(&dir, "dir", "", "`pasta` do projeto (padrão: o projeto onde você está)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "responde em JSON")
