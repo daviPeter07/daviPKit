@@ -22,3 +22,42 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go run ./cmd/dp list
+
+  # Creates a real project with the official tools and uses it.
+  project:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: go run ./cmd/dp new demo --yes --agents claude,codex --dir "$RUNNER_TEMP"
+      - name: Check the frontend
+        working-directory: ${{ runner.temp }}/demo/apps/web
+        run: npm run lint && npm test && npm run build
+      - name: Check the API
+        working-directory: ${{ runner.temp }}/demo/apps/api
+        run: npm run lint && npm run build
+      # The Windows runner has no Linux containers.
+      - name: Test the API and its contract
+        if: runner.os == 'Linux'
+        working-directory: ${{ runner.temp }}/demo/apps/api
+        run: |
+          npm run test:e2e
+          docker compose up -d --wait
+          npm run db:deploy
+          node dist/main.js &
+          curl --retry 20 --retry-delay 1 --retry-connrefused --silent --fail http://localhost:3001/health
+          node --test "$GITHUB_WORKSPACE/test/contract/contract.test.mjs"

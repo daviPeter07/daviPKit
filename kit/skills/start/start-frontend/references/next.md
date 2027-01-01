@@ -9,6 +9,8 @@ cd apps/web
 npx shadcn@latest init -d -y
 ```
 
+In `src/app/layout.tsx`, change `variable: "--font-geist-sans"` to `variable: "--font-sans"`. The theme of shadcn reads that name, and without it the page falls back to a serif font.
+
 `shadcn add <component> -y` brings each component when you need it. Do not add all of them.
 
 ## API

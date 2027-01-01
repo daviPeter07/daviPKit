@@ -2,11 +2,11 @@
 
 Meu kit para começar e evoluir projetos. Com o executável `dp`, você leva rules, skills, componentes e bases de backend para qualquer projeto, prontos para usar com agentes de IA.
 
-> Em construção: por enquanto funcionam `dp list` e `dp add`, com as rules e as skills.
+> Em construção: o `dp new` já cria projetos com Next.js, NestJS e PostgreSQL, ainda sem login.
 
 ## Instalar
 
-É só um executável. Não precisa instalar Go nem mais nada.
+É só um executável. Não precisa instalar Go.
 
 1. Baixe o arquivo do seu sistema em [Releases](https://github.com/daviPeter07/daviPKit/releases/latest):
 
@@ -34,7 +34,23 @@ Meu kit para começar e evoluir projetos. Com o executável `dp`, você leva rul
 
 3. Abra um terminal novo e confira com `dp --version`.
 
-## Usar
+## Criar um projeto
+
+```sh
+dp new
+```
+
+Ele pergunta o nome, o tipo, o front, o backend e os agentes que você usa. Em poucos minutos entrega o projeto com banco, um módulo de exemplo da tabela à tela, testes, rules e skills.
+
+Para pular as perguntas, como em scripts e agentes:
+
+```sh
+dp new estoque-facil --type management --front next --back nest --agents claude,codex --yes
+```
+
+Precisa do Git, do Node.js 22.18 ou mais novo e do Docker, que roda o banco.
+
+## Usar em um projeto que já existe
 
 Dentro do projeto:
 
@@ -57,15 +73,17 @@ Se um arquivo do projeto estiver diferente do kit, ele é mantido. Use `--force`
 | --- | --- | --- |
 | Rules | Gerais e de sistemas de gestão | Pronto |
 | Skills | `start-frontend`, `start-backend`, `start-database` e `new-module` | Pronto |
-| `dp new` | Projeto completo com login e PostgreSQL | A fazer |
-| Componentes | Next.js, Vue e Angular | A fazer |
+| `dp new` | Next.js, NestJS e PostgreSQL | Pronto |
+| `dp new` | Login | A fazer |
+| `dp new` | Spring Boot, FastAPI, Vue e Angular | A fazer |
+| Componentes | Peças de gestão para os três fronts | A fazer |
 
 As skills atendem Next.js, Vue e Angular no front, e NestJS, Spring Boot e FastAPI no back.
 
 ## Contribuir
 
 1. Faça um fork e crie uma branch.
-2. Mude o que quiser. O conteúdo do kit fica em `kit/` e não exige mexer no código Go.
+2. Mude o que quiser. O conteúdo do kit fica em `kit/`, e quase nunca é preciso mexer no código Go.
 3. Rode `go test ./...` e teste com `go run ./cmd/dp list`. Aqui sim precisa do Go.
 4. Abra um pull request.
 
