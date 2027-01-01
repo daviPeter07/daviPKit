@@ -2,6 +2,8 @@
 
 ## Create
 
+Angular 22 only runs on Node.js 22.22.3+, 24.15+ or 26+. Check `node --version` first.
+
 `ng new` takes a name and a folder:
 
 ```sh
@@ -16,12 +18,13 @@ Create `components.json` before the first component, or the generator stops to a
 ```json
 {
   "componentsPath": "libs/ui",
-  "importAlias": "@spartan-ng/helm"
+  "importAlias": "@spartan-ng/helm",
+  "style": "nova"
 }
 ```
 
 ```sh
-npx ng g @spartan-ng/cli:ui button --defaults
+npx ng g @spartan-ng/cli:ui button --defaults   # one component at a time
 ```
 
 Each component goes to `libs/ui` and is imported from `@spartan-ng/helm/<component>`:
@@ -79,9 +82,10 @@ describe('App', () => {
 ## Rules of the framework
 
 - Standalone components, `inject()`, signals, `input()` and `output()`. No NgModules.
+- Forms are Signal Forms (`@angular/forms/signals`). When you validate with Zod, import it as `import * as z from 'zod'`: with `{ z }`, the build takes the whole library.
 - Use the built-in control flow (`@if`, `@for` with `track`).
 - Load each module with `loadChildren` or `loadComponent`.
-- Page, filters and order of a list live in the URL (query params).
+- Page, filters and order of a list live in the URL (query params). TanStack Query for Angular keeps the pages that were already seen.
 - Write the title and the language in `src/index.html`.
 
 ## Check
