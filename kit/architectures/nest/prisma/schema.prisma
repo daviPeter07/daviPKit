@@ -10,10 +10,14 @@ datasource db {
 model Product {
   id        String   @id @default(uuid(7)) @db.Uuid
   name      String   @unique @db.VarChar(120)
+  // The name without accents and in lower case, to search and order.
+  sortName  String   @map("sort_name") @db.VarChar(240)
   price     Decimal  @db.Decimal(14, 2)
+  active    Boolean  @default(true)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  @@index([sortName, id])
   @@map("products")
 }
 

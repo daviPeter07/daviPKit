@@ -22,8 +22,9 @@ describe('products', () => {
   it('creates a product and finds it by part of the name', async () => {
     await create('Café').expect(201);
     await create('Chá').expect(201);
-    const { body } = await http.get('/api/products').query({ search: 'caf' }).expect(200);
-    expect(body).toMatchObject({ page: 1, pageSize: 20, total: 1, items: [{ name: 'Café', price: '10.50' }] });
+    const { body } = await http.get('/api/products').query({ search: 'CAFE' }).expect(200);
+    expect(body).toMatchObject({ page: 1, pageSize: 20, total: 1, items: [{ name: 'Café', price: '10.50', active: true }] });
+    expect(body.items[0]).not.toHaveProperty('sortName');
   });
 
   it('explains which field is invalid', async () => {
@@ -40,6 +41,13 @@ describe('products', () => {
     const { body: product } = await create('Café');
     const { body } = await http.patch(`/api/products/${product.id}`).send({ price: '12' }).expect(200);
     expect(body).toMatchObject({ name: 'Café', price: '12.00' });
+  });
+
+  it('finds a product by its new name after an update', async () => {
+    const { body: product } = await create('Café');
+    await http.patch(`/api/products/${product.id}`).send({ name: 'Água', active: false }).expect(200);
+    const { body } = await http.get('/api/products').query({ search: 'agua', active: 'false' }).expect(200);
+    expect(body.total).toBe(1);
   });
 
   it('deletes', async () => {

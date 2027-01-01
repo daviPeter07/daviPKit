@@ -197,7 +197,29 @@ test('limits the page', async () => {
   assert.equal((await list({})).body.pageSize, 20);
 });
 
-test('search ignores case and takes wildcards literally', async () => {
+test('search ignores accents and case, and the order does too', async () => {
+  for (const name of ['Órgão', 'Pão', 'orégano']) await create(name);
+  for (const search of ['orgao', 'ÓRGÃO', 'órgao']) {
+    assert.equal((await list({ search: `${search} ${run}` })).body.total, 1, search);
+  }
+  const { items } = (await list({ search: run, pageSize: 100 })).body;
+  const names = items.map((p) => p.name.replace(` ${run}`, '')).filter((n) => ['Órgão', 'Pão', 'orégano'].includes(n));
+  assert.deepEqual(names, ['orégano', 'Órgão', 'Pão']);
+});
+
+test('filters by situation', async () => {
+  const { body: product } = await create('Seasonal');
+  assert.equal(product.active, true);
+  const search = `Seasonal ${run}`;
+  const updated = await call('PATCH', `/api/products/${product.id}`, { active: false });
+  assert.equal(updated.body.active, false);
+  assert.equal((await list({ search, active: true })).body.total, 0);
+  assert.equal((await list({ search, active: false })).body.total, 1);
+  assert.equal((await list({ search })).body.total, 1);
+  assertInvalid(await list({ active: 'maybe' }), 'active');
+});
+
+test('search takes wildcards literally', async () => {
   await create('50% Off');
   assert.equal((await list({ search: `OFF ${run}` })).body.total, 1);
   assert.equal((await list({ search: `50% off ${run}` })).body.total, 1);
