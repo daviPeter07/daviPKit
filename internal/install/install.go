@@ -33,7 +33,16 @@ type Result struct {
 	Files  []File `json:"files"`
 }
 
+// skillDirs says where each agent looks for skills.
+var skillDirs = map[string]string{"claude": ".claude/skills", "codex": ".agents/skills"}
+
+// AgentNames are the agents that dp knows.
+var AgentNames = []string{"claude", "codex"}
+
 type Options struct {
+	// Agents that get the skills. Empty keeps the choice saved in the project,
+	// or Claude Code when there is none.
+	Agents []string
 	Force  bool
 	DryRun bool
 }
@@ -55,7 +64,8 @@ func FindRoot(dir string) string {
 	}
 }
 
-// Add copies items into the project at root and lists them in AGENTS.md.
+// Add copies items into the project at root.
+// Rules are also listed in AGENTS.md.
 // It works everything out first, so that an error leaves the project untouched.
 func Add(root, version string, cat *catalog.Catalog, items []catalog.Item, opt Options) (Result, error) {
 	res := Result{Root: root, DryRun: opt.DryRun}
@@ -64,12 +74,27 @@ func Add(root, version string, cat *catalog.Catalog, items []catalog.Item, opt O
 	if err != nil {
 		return res, err
 	}
-	for _, it := range items {
-		f, err := plan(root, target(it), it.Content, opt.Force)
-		if err != nil {
-			return res, err
+	if len(opt.Agents) > 0 {
+		m.Agents = opt.Agents
+	}
+	for _, a := range m.Agents {
+		if skillDirs[a] == "" {
+			return res, fmt.Errorf("%s tem um agente desconhecido: %q", manifestFile, a)
 		}
-		res.Files = append(res.Files, f)
+	}
+	for _, it := range items {
+		if it.Type == "skill" && len(m.Agents) == 0 {
+			m.Agents = []string{"claude"}
+		}
+		for _, dir := range targets(it, m.Agents) {
+			for _, file := range it.Files {
+				f, err := plan(root, dir+"/"+file.Name, file.Content, opt.Force)
+				if err != nil {
+					return res, err
+				}
+				res.Files = append(res.Files, f)
+			}
+		}
 		m.add(it)
 	}
 
@@ -77,15 +102,16 @@ func Add(root, version string, cat *catalog.Catalog, items []catalog.Item, opt O
 	if err != nil {
 		return res, err
 	}
-	agents, err := planAgents(root, installed)
-	if err != nil {
+	if agents, ok, err := planAgents(root, installed); err != nil {
 		return res, err
+	} else if ok {
+		res.Files = append(res.Files, agents)
 	}
 	manifest, err := m.plan(version, manifestOld)
 	if err != nil {
 		return res, err
 	}
-	res.Files = append(res.Files, agents, manifest)
+	res.Files = append(res.Files, manifest)
 
 	if opt.DryRun {
 		return res, nil
@@ -98,8 +124,18 @@ func Add(root, version string, cat *catalog.Catalog, items []catalog.Item, opt O
 	return res, nil
 }
 
-func target(it catalog.Item) string {
-	return ".claude/rules/" + it.Name + ".md"
+const rulesDir = ".claude/rules"
+
+// targets returns the folders that receive the files of it.
+func targets(it catalog.Item, agents []string) []string {
+	if it.Type == "rule" {
+		return []string{rulesDir}
+	}
+	var dirs []string
+	for _, a := range agents {
+		dirs = append(dirs, skillDirs[a]+"/"+it.Short())
+	}
+	return dirs
 }
 
 func plan(root, path string, want []byte, force bool) (File, error) {

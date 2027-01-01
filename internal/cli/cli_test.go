@@ -62,15 +62,40 @@ func TestAddJSON(t *testing.T) {
 	}
 }
 
+func TestAddSkillForTwoAgents(t *testing.T) {
+	root := t.TempDir()
+	if _, err := run("add", "skill", "start", "new-module", "--agents", "claude,codex", "--dir", root); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{".claude", ".agents"} {
+		for _, name := range []string{"start-frontend", "start-backend", "start-database", "new-module"} {
+			if _, err := os.Stat(filepath.Join(root, dir, "skills", name, "SKILL.md")); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+}
+
+func TestListShowsOnlyTheFirstSentence(t *testing.T) {
+	out, err := run("list", "--type", "skill")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "project/new-module") || strings.Contains(out, "general/commits") || strings.Contains(out, "Use when") {
+		t.Errorf("unexpected list:\n%s", out)
+	}
+}
+
 func TestErrorsAreInPortuguese(t *testing.T) {
 	root := t.TempDir()
 	for want, args := range map[string][]string{
-		`não encontrei "nope"`:      {"add", "rule", "general", "nope", "--dir", root},
-		`tipo "widget" não existe`:  {"add", "widget", "x"},
-		"informe o tipo e o nome":   {"add", "rule"},
-		`comando "lsit" não existe`: {"lsit"},
-		"opção inválida":            {"list", "--nope"},
-		"a pasta":                   {"add", "rule", "general", "--dir", filepath.Join(root, "missing")},
+		`não encontrei "nope"`:         {"add", "rule", "general", "nope", "--dir", root},
+		`tipo "widget" não existe`:     {"add", "widget", "x"},
+		"informe o tipo e o nome":      {"add", "rule"},
+		`comando "lsit" não existe`:    {"lsit"},
+		"opção inválida":               {"list", "--nope"},
+		`o agente "cursor" não existe`: {"add", "skill", "start", "--agents", "cursor", "--dir", root},
+		"a pasta":                      {"add", "rule", "general", "--dir", filepath.Join(root, "missing")},
 	} {
 		_, err := run(args...)
 		if err == nil || !strings.Contains(err.Error(), want) {

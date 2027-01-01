@@ -3,5 +3,5 @@ package kit
 
 import "embed"
 
-//go:embed rules
+//go:embed rules skills
 var FS embed.FS
