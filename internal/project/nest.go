@@ -33,11 +33,7 @@ func (p *Project) createNest() error {
 	if err := p.copyArchitecture("nest", api); err != nil {
 		return err
 	}
-	env, err := os.ReadFile(filepath.Join(api, ".env.example"))
-	if err != nil {
-		return err
-	}
-	if err := writeFile(filepath.Join(api, ".env"), string(env)); err != nil {
+	if err := copyEnv(api); err != nil {
 		return err
 	}
 	return p.commands(api, []string{"npx", "prisma", "generate"})

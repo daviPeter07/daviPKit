@@ -18,6 +18,9 @@ func (p *Project) Next() [][]string {
 		}
 		terminals = append(terminals, []string{"cd " + p.Name + "/apps/api", mvnw + " -q spring-boot:run -P create-user", mvnw + " spring-boot:run"})
 	}
+	if p.Back == "fastapi" {
+		terminals = append(terminals, []string{"cd " + p.Name + "/apps/api", "docker compose up -d --wait", "uv run alembic upgrade head", "uv run create-user", "uv run fastapi dev --port 3001"})
+	}
 	if p.Front == "next" {
 		terminals = append(terminals, []string{"cd " + p.Name + "/apps/web", "npm run dev"})
 	}
@@ -41,15 +44,17 @@ func (p *Project) readme() string {
 	if p.Back == "spring" {
 		b.WriteString("| `apps/api` | API em Spring Boot, com JPA e PostgreSQL | http://localhost:3001 |\n")
 	}
+	if p.Back == "fastapi" {
+		b.WriteString("| `apps/api` | API em FastAPI, com SQLAlchemy e PostgreSQL | http://localhost:3001 |\n")
+	}
 	b.WriteString("\n## Rodar\n\n")
 	if p.Back == "nest" {
 		b.WriteString("Precisa do Node.js 22.18 ou mais novo e do Docker. Na primeira vez depois de clonar, rode `npm install` em cada pasta e copie `apps/api/.env.example` para `apps/api/.env`.\n\nAPI:\n\n```sh\ncd apps/api\ndocker compose up -d --wait   # banco\nnpm run db:deploy             # cria as tabelas\nnpm run user:create           # só na primeira vez: cria o administrador\nnpm run start:dev\n```\n\n")
 	} else if p.Back == "spring" {
-		b.WriteString("Precisa do Java 21 ou mais novo e do Docker. ")
-		if p.Front == "next" {
-			b.WriteString("O front precisa do Node.js 22.18 ou mais novo e, na primeira vez depois de clonar, de um `npm install` em `apps/web`. ")
-		}
+		b.WriteString("Precisa do Java 21 ou mais novo e do Docker. " + p.frontNeeds())
 		b.WriteString("O banco sobe sozinho, e as tabelas são criadas quando a API inicia.\n\nAPI:\n\n```sh\ncd apps/api\n./mvnw -q spring-boot:run -P create-user   # só na primeira vez: cria o administrador\n./mvnw spring-boot:run\n```\n\nNo Windows, use `.\\mvnw.cmd` no lugar de `./mvnw`.\n\n")
+	} else if p.Back == "fastapi" {
+		b.WriteString("Precisa do [uv](https://docs.astral.sh/uv) e do Docker. O uv instala o Python sozinho. " + p.frontNeeds() + "Depois de clonar, copie também `apps/api/.env.example` para `apps/api/.env`.\n\nAPI:\n\n```sh\ncd apps/api\ndocker compose up -d --wait      # banco\nuv run alembic upgrade head      # cria as tabelas\nuv run create-user               # só na primeira vez: cria o administrador\nuv run fastapi dev --port 3001   # documentação em http://localhost:3001/docs\n```\n\n")
 	} else {
 		b.WriteString("Precisa do Node.js 22.18 ou mais novo. Na primeira vez depois de clonar, rode `npm install` em `apps/web`. A API é esperada em `API_URL`.\n\n")
 	}
@@ -62,6 +67,9 @@ func (p *Project) readme() string {
 	}
 	if p.Back == "spring" {
 		b.WriteString("cd apps/api && ./mvnw verify   # usa um banco descartável no Docker\n")
+	}
+	if p.Back == "fastapi" {
+		b.WriteString("cd apps/api && uv run pytest   # usa um banco descartável no Docker\n")
 	}
 	if p.Front == "next" {
 		b.WriteString("cd apps/web && npm test\n")
@@ -77,7 +85,20 @@ func (p *Project) readme() string {
 		b.WriteString(usersGuide("./mvnw -q spring-boot:run -P create-user", "apps/api/src/main/java/com/"+javaPackage(p.Name)+"/auth/Role.java"))
 		b.WriteString("- `./mvnw package` gera `target/api-0.0.1-SNAPSHOT.jar`, que roda com `java -jar`. Ele precisa de `DATABASE_URL` (como `jdbc:postgresql://servidor:5432/banco`), `DATABASE_USER` e `DATABASE_PASSWORD`.\n- Para criar o primeiro usuário no servidor: `java -jar api.jar --spring.profiles.active=create-user`.\n- Use HTTPS: fora do desenvolvimento, o cookie da sessão só trafega por ele.\n" + onlyTheFront)
 	}
+	if p.Back == "fastapi" {
+		b.WriteString("\n## Mudar o banco\n\nEdite o `models.py` do módulo e rode, em `apps/api`:\n\n```sh\nuv run alembic revision --autogenerate -m \"o que mudou\"\nuv run alembic upgrade head\n```\n\nLeia o arquivo criado em `migrations/versions` antes de aplicar. Um módulo novo precisa ser importado em `migrations/env.py`.\n")
+		b.WriteString(usersGuide("uv run create-user", "apps/api/src/app/auth/permissions.py"))
+		b.WriteString("- Instale com `uv sync --no-dev` e rode com `uv run --no-dev fastapi run --port 3001`. A API precisa de `DATABASE_URL`, como `postgresql+psycopg://usuario:senha@servidor:5432/banco`.\n- Use HTTPS e não defina `DEVELOPMENT`: sem ela, o cookie da sessão só trafega por HTTPS e a página `/docs` não existe.\n- A cada versão nova, rode `uv run --no-dev alembic upgrade head` antes de iniciar a API.\n" + onlyTheFront)
+	}
 	return b.String()
+}
+
+// frontNeeds is what the front asks for when the API does not use Node.js.
+func (p *Project) frontNeeds() string {
+	if p.Front == "none" {
+		return ""
+	}
+	return "O front precisa do Node.js 22.18 ou mais novo e, na primeira vez depois de clonar, de um `npm install` em `apps/web`. "
 }
 
 const onlyTheFront = "- Só o front precisa ficar aberto para a internet. Ele repassa `/api` para a API, no endereço de `API_URL`.\n"
@@ -131,6 +152,19 @@ func (p *Project) agentsGuide() string {
 - The user of the request comes from ` + "`@AuthenticationPrincipal CurrentUser user`" + `, never from the body or the URL.
 - Flyway owns the tables: a change is a new file in ` + "`src/main/resources/db/migration`" + `. Never edit one that was applied.
 - Check: ` + "`./mvnw verify`" + ` (the tests need Docker)
+
+`)
+	}
+	if p.Back == "fastapi" {
+		b.WriteString(`## apps/api: FastAPI, SQLAlchemy and PostgreSQL
+
+- One package per domain in ` + "`src/app`" + `, with its ` + "`router.py`" + `, ` + "`service.py`" + `, ` + "`schemas.py`" + ` and ` + "`models.py`" + `. Include the router in ` + "`main.py`" + ` and import the models in ` + "`migrations/env.py`" + `. What two or more domains use goes to ` + "`src/app/shared`" + `.
+- Everything is under ` + "`/api`" + `, except ` + "`/health`" + `. Errors are ` + "`application/problem+json`" + `, and invalid data is 422 with ` + "`errors: [{ field, message }]`" + `. Lists answer ` + "`{ items, page, pageSize, total }`" + `. Money is text, such as ` + "`\"10.50\"`" + `.
+- To answer an error, raise ` + "`HTTPException`" + ` with the message that the user reads.
+- Every route declares who may use it: ` + "`dependencies=[allow(\"products:read\")]`" + `, ` + "`[SIGNED_IN]`" + ` or ` + "`[PUBLIC]`" + `. The API does not start if one forgets. Permissions and roles are in ` + "`auth/permissions.py`" + `.
+- The user of the request comes from ` + "`user: CurrentUser`" + `, never from the body or the URL.
+- Routes use ` + "`def`" + `, not ` + "`async def`" + `. Each request is one transaction, which is undone when the route raises.
+- Check: ` + "`uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest`" + ` (the tests need Docker)
 
 `)
 	}

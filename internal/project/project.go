@@ -20,7 +20,7 @@ import (
 var (
 	Types  = []string{"management", "general"}
 	Fronts = []string{"next", "none"}
-	Backs  = []string{"nest", "spring", "none"}
+	Backs  = []string{"nest", "spring", "fastapi", "none"}
 )
 
 type Options struct {
@@ -83,6 +83,9 @@ func (p *Project) Steps() []Step {
 	}
 	if p.Back == "spring" {
 		steps = append(steps, Step{"Criar a API em Spring Boot com PostgreSQL", p.createSpring})
+	}
+	if p.Back == "fastapi" {
+		steps = append(steps, Step{"Criar a API em FastAPI com PostgreSQL", p.createFastAPI})
 	}
 	return append(steps, Step{"Adicionar rules, skills e componentes", p.addKit})
 }

@@ -164,6 +164,31 @@ func TestSpringProject(t *testing.T) {
 	}
 }
 
+func TestFastAPIProject(t *testing.T) {
+	var synced string
+	run := tools(t, map[string]func(string) (string, error){"uv sync": func(dir string) (string, error) { synced = dir; return "", nil }})
+	p, err := build(t, Options{Name: "estoque-facil", Type: "general", Front: "none", Back: "fastapi"}, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if synced != p.app("api") {
+		t.Errorf("uv sync ran in %q", synced)
+	}
+	for file, want := range map[string]string{
+		"apps/api/pyproject.toml":      `name = "estoque-facil-api"`,
+		"apps/api/src/app/__init__.py": "",
+		"apps/api/src/app/main.py":     `title="estoque-facil"`,
+		"apps/api/migrations/env.py":   "import models as products",
+		"apps/api/.env":                "DEVELOPMENT=true",
+		"README.md":                    "uv run create-user",
+		"AGENTS.md":                    "FastAPI",
+	} {
+		if got := p.read(t, file); !strings.Contains(got, want) {
+			t.Errorf("%s lacks %q:\n%s", file, want, got)
+		}
+	}
+}
+
 func TestJavaPackage(t *testing.T) {
 	for name, want := range map[string]string{"estoque-facil": "estoquefacil", "loja2": "loja2", "new": "newapp", "in-t": "intapp"} {
 		if got := javaPackage(name); got != want {
@@ -238,6 +263,7 @@ func TestCheckTools(t *testing.T) {
 	says := func(s string) func(string) (string, error) { return func(string) (string, error) { return s, nil } }
 	full := Options{Name: "x", Front: "next", Back: "nest"}
 	spring := Options{Name: "x", Front: "none", Back: "spring"}
+	python := Options{Name: "x", Front: "none", Back: "fastapi"}
 	for name, c := range map[string]struct {
 		opt      Options
 		override map[string]func(string) (string, error)
@@ -255,6 +281,8 @@ func TestCheckTools(t *testing.T) {
 		"old java":         {opt: spring, override: map[string]func(string) (string, error){"java": says(`openjdk version "17.0.1" 2021-10-19`)}, warning: true},
 		"java, no node":    {opt: spring, override: map[string]func(string) (string, error){"node": missing}},
 		"java 8":           {opt: spring, override: map[string]func(string) (string, error){"java": says(`java version "1.8.0_451"`)}, warning: true},
+		"no uv":            {opt: python, override: map[string]func(string) (string, error){"uv": missing}, err: "uv"},
+		"uv, no node":      {opt: python, override: map[string]func(string) (string, error){"node": missing}},
 		"no code, no node": {opt: Options{Name: "x", Front: "none", Back: "none"}, override: map[string]func(string) (string, error){"node": missing}},
 	} {
 		t.Run(name, func(t *testing.T) {
